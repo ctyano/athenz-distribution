@@ -36,7 +36,9 @@ Read the relevant README, Make recipe, and workflow before changing behavior. Ch
 
 ## Build and packaging conventions
 
+- Keep complex command sequences for local development and CI in Makefile recipes or YAML workflow steps, following existing patterns. Prefer the shell and tools already available, and minimize the use of Python, JavaScript, and similar scripts to avoid adding runtimes and dependencies
 - Use the root Makefile to select the Athenz release with `VERSION`, or set `TRACKING_GIT_REPO` and `TRACKING_GIT_REF` for a source build. `ATHENZ_IMAGE_TAG` selects images to use at deployment time
+- To reduce routine version updates, prefer supported major-only tags for container images and major-version constraints for packages. Use a narrower version series or an exact version when compatibility requires it
 - Keep distribution overlays under `patchfiles/`. Use `patchfiles/.versions/<repo-slug>/<version>/` for compatibility fixes tied to a specific upstream release, and check application order with the `patch` target
 - Keep durable distribution changes in this repository. Treat `athenz/` as the upstream build checkout and preserve local work there when switching refs. The external identity provider policy has its own repository and a tracked submodule under its Kubernetes component
 - Use `make build` or an affected `build-athenz-*` target for local image builds. Check `PUSH` before using `buildx` targets, since they default to pushing, and treat `buildx-manifest` as a registry write. When tag logic changes, verify both release and source tags against CI and deployment overrides

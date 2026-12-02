@@ -135,7 +135,7 @@ data:
 
     # Need this to start root-less container
     athenz.jetty_temp=/tmp
-  authorized_client_ids.txt: ''
+  authorized_client_ids.txt: ""
   authorized_services.json: |
     {
         "services" : {

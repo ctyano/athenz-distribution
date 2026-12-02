@@ -541,7 +541,7 @@ load-docker-images-external:
 	docker pull $(DOCKERIO_REGISTRY)/ghostunnel/ghostunnel:latest
 	docker pull $(DOCKERIO_REGISTRY)/cfssl/cfssl:latest
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest
-	docker pull --platform linux/amd64 $(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy
+	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-static
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static
 	docker pull $(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest
@@ -707,6 +707,12 @@ deploy-kubernetes-athenz-workloads:
 
 test-kubernetes-athenz-workloads:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes test-athenz-workloads
+
+deploy-kubernetes-athenz-grpc-authorizer:
+	@$(MAKE) -C kubernetes setup-athenz-grpc-authorizer
+
+test-kubernetes-athenz-grpc-authorizer:
+	@$(MAKE) -C kubernetes test-athenz-grpc-authorizer
 
 deploy-kubernetes-athenz-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes deploy-athenz-loadtest

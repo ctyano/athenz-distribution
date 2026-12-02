@@ -370,6 +370,19 @@ jobs:
           # Replace this with your test command
           make test-kubernetes-athenz-client
 
+      - name: Run the ZTS policy bundle showcase
+        run: |
+          image=$(kubectl -n athenz get deployment athenz-zms-server \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="athenz-zms-server")].image}')
+          version=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          minimum=1.12.52
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && \
+            [[ "$(printf '%s\n' "$minimum" "$version" | sort -V | head -n1)" != "$minimum" ]]; then
+            echo "ZTS policy bundles require Athenz $minimum or newer. Deployed $version."
+            exit 0
+          fi
+          make deploy-kubernetes-athenz-grpc-authorizer test-kubernetes-athenz-grpc-authorizer
+
       # A GitHub Action to check and test application
       -
         name: Run Tests for Athenz Envoy Showcase with Envoy to Envoy with ExtAuthz filter

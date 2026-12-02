@@ -9,11 +9,10 @@ allowed; a request without that token receives HTTP 403.
 
 ## Prerequisites
 
-1. Use Athenz ZMS, ZTS, and database images that include
-   [AthenZ issue #3600](https://github.com/AthenZ/athenz/issues/3600). Existing
-   databases need `servers/zms/schema/updates/update-20261105.sql` from that
-   release before starting the updated ZMS. The existing `latest` images in a
-   cluster may predate this feature.
+1. Use Athenz ZMS, ZTS, and database images from release `v1.12.52` or newer.
+   This release includes the [policy bundle API](https://github.com/AthenZ/athenz/pull/3602).
+   Existing databases need `servers/zms/schema/updates/update-20261105.sql`
+   before starting the updated ZMS.
 2. Apply the updated ZMS and ZTS manifests in this repository. Both bundle
    endpoints, signed JWS domain sync, bundle signing, and JWKS inclusion are
    enabled in their properties files. The Helm chart's vendored core manifests
@@ -23,34 +22,24 @@ allowed; a request without that token receives HTTP 403.
 4. Have `kubectl` and `jq` locally, with access to the Athenz cluster and its
    Secrets.
 
-For a Helm showcase, run the basic setup phases from the repository root,
-then run the bundle setup.
+For Kustomize, set `ATHENZ_IMAGE_TAG=v1.12.52` when deploying the core
+and standard workloads. For Helm, set `athenzImageTag=v1.12.52` on
+the [basic setup phases](../../charts/athenz-showcase/README.md#basic-setup).
+Once the core and client workload are ready, run from the repository root.
 
 ```sh
-helm upgrade --install showcase-pki charts/athenz-showcase -n default --set phase=pki --wait --timeout 15m
-helm upgrade --install showcase-core charts/athenz-showcase -n default --set phase=core --wait --timeout 15m
-helm upgrade --install showcase-identityprovider charts/athenz-showcase -n default --set phase=identityprovider --wait --timeout 15m
-helm upgrade --install showcase-workloads charts/athenz-showcase -n default --set phase=workloads --wait --timeout 15m
-./kubernetes/athenz-grpc-authorizer/setup-bundle.sh
+make deploy-kubernetes-athenz-grpc-authorizer
+make test-kubernetes-athenz-grpc-authorizer
 ```
 
-For Kustomize installations, update the ZMS and ZTS deployments and the
-standard client workload before running `make -C kubernetes setup-athenz-grpc-authorizer`
-from the repository root.
-
-The script checks that the ZMS bundle API is available, grants ZTS permission
-to receive bundles in signed domain data, grants the demo administrator
-permission to fetch this bundle, uploads the Rego policy to ZMS, and deploys
-the standalone authorizer. It copies the required demo credentials from
-`athenz` to `provider` without putting private keys in the repository. The
-final smoke test waits for OPA to activate the bundle and verifies HTTP 403
-without a token and HTTP 200 with the client workload's `envoyclients` token.
-
-Re-run `./kubernetes/athenz-grpc-authorizer/test-bundle.sh` after changing
-the bundle to verify that OPA has received the active version.
+The deploy target grants ZTS access to bundles in signed domain data,
+registers the Rego policy in ZMS, and deploys the authorizer. OPA uses the
+demo administrator certificate to authenticate to ZTS. The test waits for
+OPA to activate the bundle and checks HTTP 200 for an `envoyclients` token
+and HTTP 403 for anonymous requests or a different role.
 
 The Rego source is [policy/bundle/authz.rego](policy/bundle/authz.rego), the OPA
 bundle configuration is [policy/bundle/config.yaml](policy/bundle/config.yaml),
-and the gRPC Envoy filter is [envoy/config.yaml](envoy/config.yaml). OPA's init
-container reads the current ZTS signing key ID from the JWKS endpoint and uses
-the matching ZTS public key Secret for signature verification.
+and the gRPC Envoy filter is [envoy/config.yaml](envoy/config.yaml). OPA reads
+the ZTS public key from a mounted file and verifies the bundle signature
+and scope before activating it.

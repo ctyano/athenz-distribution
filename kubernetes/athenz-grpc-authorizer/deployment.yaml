@@ -15,32 +15,18 @@ spec:
       labels:
         app: authorizer-deployment
     spec:
-      initContainers:
-        - name: opa-config
-          image: docker.io/python:3.12-alpine
-          command: ["python3", "/etc/opa/config/configure_opa.py"]
-          volumeMounts:
-            - name: config
-              mountPath: /etc/opa/config
-              readOnly: true
-            - name: runtime-config
-              mountPath: /etc/opa/runtime
-            - name: zts-bundle-key
-              mountPath: /etc/opa/keys
-              readOnly: true
-            - name: admin-tls
-              mountPath: /var/run/athenz
-              readOnly: true
       containers:
         - name: opa
-          image: docker.io/openpolicyagent/opa:latest-envoy
+          # This Envoy plugin image supports both amd64 and arm64.
+          image: docker.io/openpolicyagent/opa:1.22.4-envoy-5-static
           imagePullPolicy: IfNotPresent
           args:
             - run
             - --server
             - --log-format=json
             - --log-level=info
-            - --config-file=/etc/opa/runtime/config.yaml
+            - --config-file=/etc/opa/config/config.yaml
+            - --set-file=keys.zts-bundle.key=/var/run/athenz/zts.public.pem
             - --addr=127.0.0.1:8181
             - --diagnostic-addr=0.0.0.0:8282
             - --disable-telemetry
@@ -52,8 +38,8 @@ spec:
               containerPort: 9191
               protocol: TCP
           volumeMounts:
-            - name: runtime-config
-              mountPath: /etc/opa/runtime
+            - name: config
+              mountPath: /etc/opa/config
               readOnly: true
             - name: admin-tls
               mountPath: /var/run/athenz
@@ -124,10 +110,3 @@ spec:
             items:
               - key: config.yaml
                 path: config.yaml
-              - key: configure_opa.py
-                path: configure_opa.py
-        - name: runtime-config
-          emptyDir: {}
-        - name: zts-bundle-key
-          secret:
-            secretName: zts-bundle-key

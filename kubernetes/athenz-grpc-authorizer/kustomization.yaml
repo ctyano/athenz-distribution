@@ -12,11 +12,6 @@ configMapGenerator:
   - name: envoy
     files:
       - config.yaml=envoy/config.yaml
-    options:
-      disableNameSuffixHash: true
   - name: authorizer-config
     files:
       - config.yaml=policy/bundle/config.yaml
-      - configure_opa.py=policy/bundle/configure_opa.py
-    options:
-      disableNameSuffixHash: true

@@ -271,7 +271,7 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 		$(DOCKERIO_REGISTRY)/cfssl/cfssl:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest \
-		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy \
+		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \
 		$(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest \
@@ -446,15 +446,17 @@ kustomize-edit-athenz-grpc-authorizer-image: install-kustomize
 	if [ "$(DOCKERIO_REGISTRY)" != "docker.io" ]; then \
 	( \
 	cd athenz-grpc-authorizer \
-	&& kustomize edit set image docker.io/openpolicyagent/opa:latest-envoy=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy \
-	&& kustomize edit set image docker.io/python:3.12-alpine=$(DOCKERIO_REGISTRY)/python:3.12-alpine \
+	&& kustomize edit set image docker.io/openpolicyagent/opa:1.22.4-envoy-5-static=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static \
 	&& kustomize edit set image docker.io/envoyproxy/envoy:v1.34-latest=$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 	&& kustomize edit set image docker.io/ealen/echo-server:latest=$(DOCKERIO_REGISTRY)/ealen/echo-server:latest \
 	) \
 	fi
 
 setup-athenz-grpc-authorizer: kustomize-edit-athenz-grpc-authorizer-image
-	./athenz-grpc-authorizer/setup-bundle.sh
+	@$(MAKE) -C athenz-grpc-authorizer deploy
+
+test-athenz-grpc-authorizer:
+	@$(MAKE) -C athenz-grpc-authorizer test
 
 check-athenz:
 	WAITING_TIMEOUT=90s; \

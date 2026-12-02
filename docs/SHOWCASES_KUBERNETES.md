@@ -91,6 +91,10 @@ To try the authorization checks in various showcases:
 make test-kubernetes-athenz-showcases
 ```
 
+To try gRPC authorization in Envoy with a signed policy bundle from ZTS,
+use Athenz `v1.12.52` or newer and follow the
+[gRPC authorizer showcase](../kubernetes/athenz-grpc-authorizer/README.md).
+
 ## How to try load testing
 
 This showcase includes some senarios to benchmark the performance of Athenz authorization process.

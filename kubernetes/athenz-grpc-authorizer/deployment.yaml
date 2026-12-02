@@ -15,6 +15,22 @@ spec:
       labels:
         app: authorizer-deployment
     spec:
+      initContainers:
+        - name: opa-config
+          image: docker.io/python:3.12-alpine
+          command: ["python3", "/etc/opa/config/configure_opa.py"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/opa/config
+              readOnly: true
+            - name: runtime-config
+              mountPath: /etc/opa/runtime
+            - name: zts-bundle-key
+              mountPath: /etc/opa/keys
+              readOnly: true
+            - name: admin-tls
+              mountPath: /var/run/athenz
+              readOnly: true
       containers:
         - name: opa
           image: docker.io/openpolicyagent/opa:latest-envoy
@@ -24,19 +40,11 @@ spec:
             - --server
             - --log-format=json
             - --log-level=info
-            - --config-file=/etc/opa/config/config.yaml
-            - --addr=0.0.0.0:8181
+            - --config-file=/etc/opa/runtime/config.yaml
+            - --addr=127.0.0.1:8181
             - --diagnostic-addr=0.0.0.0:8282
-            - --ignore=.*
             - --disable-telemetry
-            - /etc/opa/policy
-          env:
-            - name: OPA_CACERT_PATH
-              value: /var/run/athenz/ca.crt
           ports:
-            - name: http
-              containerPort: 8181
-              protocol: TCP
             - name: diagnostic
               containerPort: 8282
               protocol: TCP
@@ -44,26 +52,23 @@ spec:
               containerPort: 9191
               protocol: TCP
           volumeMounts:
-            - name: policy
-              mountPath: /etc/opa/policy
-              readOnly: true
-            - name: config
-              mountPath: /etc/opa/config
+            - name: runtime-config
+              mountPath: /etc/opa/runtime
               readOnly: true
             - name: admin-tls
               mountPath: /var/run/athenz
               readOnly: true
-          resources: &opa-resources
+          resources:
             requests:
               cpu: 1m
               memory: 64Mi
             limits:
-              cpu: 2m
+              cpu: 100m
               memory: 128Mi
           readinessProbe:
             httpGet:
-              path: /health?plugins
-              port: 8181
+              path: /health?bundles&plugins
+              port: diagnostic
               scheme: HTTP
             initialDelaySeconds: 0
             periodSeconds: 10
@@ -71,19 +76,16 @@ spec:
           image: docker.io/envoyproxy/envoy:v1.34-latest
           imagePullPolicy: IfNotPresent
           ports:
-            - name: https
-              containerPort: 443
-              protocol: TCP
-            - name: http
+            - name: envoy-http
               containerPort: 8080
               protocol: TCP
-          command: 
+          command:
             - /usr/local/bin/envoy
           args:
             - -c
             - /etc/envoy/config.yaml
             - -l
-            - debug
+            - info
           resources: &envoy-resources
             limits:
               cpu: 500m
@@ -95,14 +97,11 @@ spec:
             - name: envoy
               mountPath: /etc/envoy
               readOnly: true
-            - name: admin-tls
-              mountPath: /var/run/athenz
-              readOnly: true
         - name: echoserver
           image: docker.io/ealen/echo-server:latest
           imagePullPolicy: IfNotPresent
           ports:
-            - name: http
+            - name: echo-http
               containerPort: 3000
               protocol: TCP
           env:
@@ -119,12 +118,16 @@ spec:
             items:
               - key: config.yaml
                 path: config.yaml
-        - name: policy
-          configMap:
-            name: authorizer-policy
         - name: config
           configMap:
             name: authorizer-config
             items:
               - key: config.yaml
                 path: config.yaml
+              - key: configure_opa.py
+                path: configure_opa.py
+        - name: runtime-config
+          emptyDir: {}
+        - name: zts-bundle-key
+          secret:
+            secretName: zts-bundle-key

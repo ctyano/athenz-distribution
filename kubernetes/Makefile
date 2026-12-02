@@ -194,7 +194,6 @@ patch-athenz-zts-s3-change-log-store:
 	@$(SED_INPLACE) '/^#athenz.zts.aws_bucket_name=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^#athenz.zts.aws_region_name=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^#athenz.zts.aws_s3_endpoint=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
-	@$(SED_INPLACE) '/^#athenz.zts.zms_domain_jws_support=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 
 clean-patch-athenz-zts-s3-change-log-store:
 	@$(MAKE) replace-system-properties \
@@ -204,7 +203,6 @@ clean-patch-athenz-zts-s3-change-log-store:
 	@$(SED_INPLACE) '/^athenz.zts.aws_bucket_name=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^athenz.zts.aws_region_name=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^athenz.zts.aws_s3_endpoint=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
-	@$(SED_INPLACE) '/^athenz.zts.zms_domain_jws_support=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 
 switch-athenz-zts-change-log-store: patch-athenz-zts-s3-change-log-store
 	kubectl apply -k athenz-zts-server/kustomize
@@ -449,13 +447,14 @@ kustomize-edit-athenz-grpc-authorizer-image: install-kustomize
 	( \
 	cd athenz-grpc-authorizer \
 	&& kustomize edit set image docker.io/openpolicyagent/opa:latest-envoy=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy \
+	&& kustomize edit set image docker.io/python:3.12-alpine=$(DOCKERIO_REGISTRY)/python:3.12-alpine \
 	&& kustomize edit set image docker.io/envoyproxy/envoy:v1.34-latest=$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 	&& kustomize edit set image docker.io/ealen/echo-server:latest=$(DOCKERIO_REGISTRY)/ealen/echo-server:latest \
 	) \
 	fi
 
 setup-athenz-grpc-authorizer: kustomize-edit-athenz-grpc-authorizer-image
-	kubectl apply -k athenz-grpc-authorizer
+	./athenz-grpc-authorizer/setup-bundle.sh
 
 check-athenz:
 	WAITING_TIMEOUT=90s; \

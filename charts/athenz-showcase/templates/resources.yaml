@@ -120,7 +120,6 @@
     {{- $properties = replace "#athenz.zts.aws_bucket_name=zms-domains" (printf "athenz.zts.aws_bucket_name=%s" $.Values.rustfs.bucket) $properties -}}
     {{- $properties = replace "#athenz.zts.aws_region_name=us-east-1" (printf "athenz.zts.aws_region_name=%s" $.Values.rustfs.region) $properties -}}
     {{- $properties = replace "#athenz.zts.aws_s3_endpoint=http://rustfs.athenz:9000" (printf "athenz.zts.aws_s3_endpoint=%s" $.Values.rustfs.endpoint) $properties -}}
-    {{- $properties = replace "#athenz.zts.zms_domain_jws_support=true" "athenz.zts.zms_domain_jws_support=true" $properties -}}
   {{- else if ne $.Values.zts.changeLogStore "zms" -}}
     {{- fail "zts.changeLogStore must be zms or s3" -}}
   {{- end -}}

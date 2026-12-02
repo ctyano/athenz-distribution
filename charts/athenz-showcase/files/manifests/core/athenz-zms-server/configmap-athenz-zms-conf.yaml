@@ -418,6 +418,8 @@ data:
     }
   zms.properties: |
     # Athenz ZMS Servlet properties file.
+    # Policy bundles are stored in ZMS and served to OPA by ZTS.
+    athenz.zms.bundle_enabled=true
     # If there is a value specified in the commented property line,
     # then it indicates the default value
 

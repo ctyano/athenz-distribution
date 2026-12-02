@@ -1,0 +1,30 @@
+plugins:
+  envoy_ext_authz_grpc:
+    addr: :9191
+    path: athenz/authorizer/authz/allow
+
+services:
+  zts:
+    url: https://athenz-zts-server.athenz:4443/zts/v1
+    tls:
+      ca_cert: /var/run/athenz/ca.crt
+    credentials:
+      client_tls:
+        cert: /var/run/athenz/tls.crt
+        private_key: /var/run/athenz/tls.key
+
+keys:
+  __KEY_ID__: # Filled from the ZTS JWKS by configure_opa.py.
+    algorithm: RS256
+    key: __PUBLIC_KEY__
+
+bundles:
+  authorizer:
+    service: zts
+    resource: domain/athenz/bundle/authorizer
+    polling:
+      min_delay_seconds: 10
+      max_delay_seconds: 20
+    signing:
+      keyid: __KEY_ID__
+      scope: "athenz:bundle.authorizer"

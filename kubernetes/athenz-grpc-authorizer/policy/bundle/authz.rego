@@ -12,7 +12,7 @@ allow if {
     authorization := input.attributes.request.http.headers.authorization
     parts := split(authorization, " ")
     count(parts) == 2
-    parts[0] == "Bearer"
+    lower(parts[0]) == "bearer"
     token := parts[1]
     jwks := json.marshal(data.athenz.authorizer.athenz.zts.keys)
     verified := io.jwt.decode_verify(token, {"cert": jwks, "aud": "athenz"})

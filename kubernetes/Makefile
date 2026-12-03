@@ -272,7 +272,6 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/cfssl/cfssl:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static \
-		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \
 		$(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest \
 		$(DOCKERIO_REGISTRY)/dexidp/dex:latest \

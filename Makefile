@@ -542,7 +542,6 @@ load-docker-images-external:
 	docker pull $(DOCKERIO_REGISTRY)/cfssl/cfssl:latest
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static
-	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-static
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static
 	docker pull $(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest
 	if [ "$$(uname -m)" = "aarch64" -o "$$(uname -m)" = "arm64" ]; then \

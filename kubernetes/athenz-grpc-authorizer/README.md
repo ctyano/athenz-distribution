@@ -54,3 +54,6 @@ bundle configuration is [policy/bundle/config.yaml](policy/bundle/config.yaml),
 and the gRPC Envoy filter is [envoy/config.yaml](envoy/config.yaml). OPA reads
 the ZTS public key from a mounted file and verifies the bundle signature
 and scope before activating it.
+
+The showcase uses the upstream `latest-envoy-static` image for amd64 and
+arm64. This tag follows OPA Envoy releases across major versions.

@@ -271,7 +271,7 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 		$(DOCKERIO_REGISTRY)/cfssl/cfssl:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest \
-		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static \
+		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \
 		$(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest \
 		$(DOCKERIO_REGISTRY)/dexidp/dex:latest \
@@ -445,7 +445,7 @@ kustomize-edit-athenz-grpc-authorizer-image: install-kustomize
 	if [ "$(DOCKERIO_REGISTRY)" != "docker.io" ]; then \
 	( \
 	cd athenz-grpc-authorizer \
-	&& kustomize edit set image docker.io/openpolicyagent/opa:1.22.4-envoy-5-static=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:1.22.4-envoy-5-static \
+	&& kustomize edit set image docker.io/openpolicyagent/opa:latest-envoy-static=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static \
 	&& kustomize edit set image docker.io/envoyproxy/envoy:v1.34-latest=$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 	&& kustomize edit set image docker.io/ealen/echo-server:latest=$(DOCKERIO_REGISTRY)/ealen/echo-server:latest \
 	) \

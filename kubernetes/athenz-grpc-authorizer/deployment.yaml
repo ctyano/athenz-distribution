@@ -17,8 +17,7 @@ spec:
     spec:
       containers:
         - name: opa
-          # This Envoy plugin image supports both amd64 and arm64.
-          image: docker.io/openpolicyagent/opa:1.22.4-envoy-5-static
+          image: docker.io/openpolicyagent/opa:latest-envoy-static
           imagePullPolicy: IfNotPresent
           args:
             - run

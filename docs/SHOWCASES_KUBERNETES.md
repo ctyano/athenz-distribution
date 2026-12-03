@@ -83,16 +83,17 @@ kubectl -n athenz port-forward deployment/athenz-ui 3000:3000
 
 ## How to try them out
 
-After deploying workload components, you can run some test to see how Athenz authorization processes work.
-
-To try the authorization checks in various showcases:
+After deploying the standard workloads, use Athenz `v1.12.52` or newer to
+deploy the gRPC authorizer and run the combined authorization showcases.
+Run these commands from the repository root.
 
 ```
+make deploy-kubernetes-athenz-grpc-authorizer
 make test-kubernetes-athenz-showcases
 ```
 
-To try gRPC authorization in Envoy with a signed policy bundle from ZTS,
-use Athenz `v1.12.52` or newer and follow the
+To run only the gRPC authorization checks or to see how the client forwards
+requests to `/server`, follow the
 [gRPC authorizer showcase](../kubernetes/athenz-grpc-authorizer/README.md).
 
 ## How to try load testing

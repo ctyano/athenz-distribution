@@ -126,6 +126,14 @@ data:
                               typed_per_filter_config:
                                 envoy.filters.http.ext_authz.authorization-proxy-clients.token: *ext_authz_authorization-proxy-clients_tokensidecar_disabled
                             - match:
+                                path: "/client2grpcauthorizer"
+                              route:
+                                cluster: grpc_authorizer
+                                prefix_rewrite: "/server"
+                                auto_host_rewrite: true
+                              typed_per_filter_config:
+                                envoy.filters.http.ext_authz.authorization-proxy-clients.token: *ext_authz_authorization-proxy-clients_tokensidecar_disabled
+                            - match:
                                 path_separated_prefix: "/client2filterauthzmtls"
                               route:
                                 cluster: envoy_filter_mtls
@@ -433,6 +441,20 @@ data:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
               common_tls_context:
                 validation_context_sds_secret_config: *validation_context_sds_secret_config_ca
+        - name: grpc_authorizer
+          connect_timeout: 0.25s
+          type: LOGICAL_DNS
+          dns_lookup_family: V4_ONLY
+          lb_policy: ROUND_ROBIN
+          load_assignment:
+            cluster_name: grpc_authorizer
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: authorizer.provider.svc.cluster.local
+                          port_value: 8080
         - name: zms
           connect_timeout: 0.25s
           type: LOGICAL_DNS

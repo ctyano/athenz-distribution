@@ -46,8 +46,12 @@ static_resources:
                             path: /server
                           route:
                             cluster: echoserver
-                            prefix_rewrite: /echoserver
-                          request_headers_to_remove: [authorization]
+                          request_headers_to_remove: [authorization, athenz-role-auth]
+                          request_headers_to_add:
+                            - header:
+                                key: x-athenz-proxy
+                                value: ingress envoy with ZTS bundle authorization
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match:
                             prefix: /
                           direct_response:

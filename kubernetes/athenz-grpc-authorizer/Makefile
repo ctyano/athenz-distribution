@@ -22,7 +22,16 @@ end
 endef
 export BUNDLE_SECRET_FILTER
 
-.PHONY: deploy register-bundle test
+define DEMO_REQUEST_FILTER
+select(.http.method == "GET" and .http.originalUrl == "/server")
+| .request.headers as $$headers
+| select($$headers["x-athenz-proxy"] == "ingress envoy with ZTS bundle authorization")
+| select($$headers.authorization == null and $$headers["athenz-role-auth"] == null)
+| {method: .http.method, path: .http.originalUrl, headers: {"x-athenz-proxy": $$headers["x-athenz-proxy"]}}
+endef
+export DEMO_REQUEST_FILTER
+
+.PHONY: deploy register-bundle test demo
 
 deploy: register-bundle
 	@set -euo pipefail; \
@@ -87,3 +96,11 @@ test:
 	check_role authorization-proxy-clients 403; \
 	check_role envoyclients 200; \
 	echo "Envoy used the ZTS bundle to authorize envoyclients and deny the other requests."
+
+demo:
+	kubectl -n provider rollout status deployment/authorizer-deployment --timeout=240s
+	set -o pipefail; \
+	kubectl -n athenz exec deployment/client-deployment -c athenz-cli -- \
+	  curl -fsS --max-time 15 --retry 5 --retry-connrefused --retry-delay 2 \
+	    --dump-header /dev/stderr http://127.0.0.1:8080/client2grpcauthorizer | \
+	jq -e "$$DEMO_REQUEST_FILTER"

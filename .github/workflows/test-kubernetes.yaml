@@ -381,7 +381,8 @@ jobs:
             echo "ZTS policy bundles require Athenz $minimum or newer. Deployed $version."
             exit 0
           fi
-          make deploy-kubernetes-athenz-grpc-authorizer test-kubernetes-athenz-grpc-authorizer
+          make deploy-kubernetes-athenz-grpc-authorizer \
+            test-kubernetes-athenz-grpc-authorizer test-kubernetes-athenz-envoy2grpc-authorizer
 
       # A GitHub Action to check and test application
       -

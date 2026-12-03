@@ -17,8 +17,10 @@ allowed; a request without that token receives HTTP 403.
    endpoints, signed JWS domain sync, bundle signing, and JWKS inclusion are
    enabled in their properties files. The Helm chart's vendored core manifests
    carry the same settings. Restart the servers after updating their ConfigMaps.
-3. Deploy the normal Athenz workloads, including `client-deployment`, whose
-   `athenz:role.envoyclients` token is used by the smoke test.
+3. Deploy the standard Athenz workloads with the updated client Envoy config.
+   For an existing Kustomize installation, restart `client-deployment` after
+   applying the new ConfigMap. The smoke test uses the client's
+   `athenz:role.envoyclients` access token.
 4. Have `kubectl` and `jq` locally, with access to the Athenz cluster and its
    Secrets.
 
@@ -30,6 +32,7 @@ Once the core and client workload are ready, run from the repository root.
 ```sh
 make deploy-kubernetes-athenz-grpc-authorizer
 make test-kubernetes-athenz-grpc-authorizer
+make test-kubernetes-athenz-envoy2grpc-authorizer
 ```
 
 The deploy target grants ZTS access to bundles in signed domain data,
@@ -37,6 +40,14 @@ registers the Rego policy in ZMS, and deploys the authorizer. OPA uses the
 demo administrator certificate to authenticate to ZTS. The test waits for
 OPA to activate the bundle and checks HTTP 200 for an `envoyclients` token
 and HTTP 403 for anonymous requests or a different role.
+
+The last command also runs as part of `make test-kubernetes-athenz-showcases`
+and in the Kubernetes workflow. It runs curl inside the athenz-client Pod
+against its local Envoy listener at `/client2grpcauthorizer`. The client
+proxy obtains an `envoyclients` access token from its SIA sidecar and
+forwards the request to `/server` on the gRPC authorizer. The output shows
+the curl command, HTTP status and headers, and selected fields from the
+echo server response, including the `/server` path.
 
 The Rego source is [policy/bundle/authz.rego](policy/bundle/authz.rego), the OPA
 bundle configuration is [policy/bundle/config.yaml](policy/bundle/config.yaml),

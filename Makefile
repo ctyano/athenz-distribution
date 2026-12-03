@@ -737,6 +737,9 @@ test-kubernetes-athenz-envoy2envoywebhook:
 test-kubernetes-athenz-envoy2authzproxy:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes test-athenz-envoy2authzproxy
 
+test-kubernetes-athenz-envoy2grpc-authorizer:
+	@$(MAKE) -C kubernetes test-athenz-envoy2grpc-authorizer
+
 test-kubernetes-athenz-showcases:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes test-athenz-showcases
 

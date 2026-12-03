@@ -743,7 +743,12 @@ test-athenz-envoy2authzproxy:
 	@echo "**************************************"
 	@echo ""
 
-test-athenz-showcases: test-athenz-workloads test-athenz-envoy2echoserver test-athenz-envoy2echoserver test-athenz-envoy2envoyextauthz test-athenz-envoy2envoyfilter test-athenz-envoy2authzproxy
+test-athenz-envoy2grpc-authorizer:
+	@$(MAKE) -C athenz-grpc-authorizer demo
+
+test-athenz-showcases: test-athenz-workloads test-athenz-envoy2echoserver \
+	test-athenz-envoy2envoyextauthz test-athenz-envoy2envoyfilter test-athenz-envoy2authzproxy \
+	test-athenz-envoy2grpc-authorizer
 
 deploy-athenz-loadtest:
 	@$(MAKE) -C loadtest deploy-athenz-loadtest test-athenz-loadtest

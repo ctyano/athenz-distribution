@@ -98,19 +98,18 @@ requests to `/server`, follow the
 
 ## How to try load testing
 
-This showcase includes some senarios to benchmark the performance of Athenz authorization process.
+After deploying the standard workloads, run these commands from the
+repository root to benchmark the authorization showcases and generate
+their HTML reports.
 
-To deploy applications to try load testing:
-
-```
+```sh
 make deploy-kubernetes-athenz-loadtest
-```
-
-To execute load testing:
-
-```
 make test-kubernetes-athenz-loadtest
+make report-kubernetes-athenz-loadtest
 ```
 
-The loadtest results will be printed to html files in the current directory.
+The reports are written to the repository root. With the gRPC authorizer
+deployed, the suite also generates `client2grpcauthorizer.html`. See the
+[load test guide](../kubernetes/loadtest/README.md#zts-policy-bundle-authorization)
+to run that benchmark on its own.
 

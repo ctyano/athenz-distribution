@@ -719,6 +719,12 @@ deploy-kubernetes-athenz-loadtest:
 test-kubernetes-athenz-envoy-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes test-athenz-envoy-loadtest
 
+test-kubernetes-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C kubernetes test-athenz-grpc-authorizer-loadtest
+
+report-kubernetes-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C kubernetes report-athenz-grpc-authorizer-loadtest
+
 test-kubernetes-athenz-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes test-athenz-loadtest
 

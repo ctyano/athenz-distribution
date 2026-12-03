@@ -756,6 +756,12 @@ deploy-athenz-loadtest:
 test-athenz-envoy-loadtest:
 	@$(MAKE) -C loadtest run-athenz-envoy-loadtest
 
+test-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C loadtest test-athenz-loadtest run-athenz-grpc-authorizer-loadtest
+
+report-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C loadtest report-athenz-grpc-authorizer-loadtest
+
 test-athenz-loadtest:
 	@$(MAKE) -C loadtest test-athenz-loadtest
 	@$(MAKE) -C loadtest run-athenz-envoy-loadtest run-athenz-sidecar-loadtest run-athenz-envoyfilter-loadtest run-athenz-envoywebhook-loadtest run-athenz-authzproxy-loadtest run-athenz-echoserver-loadtest run-athenz-loadtest

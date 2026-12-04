@@ -108,8 +108,6 @@ make test-kubernetes-athenz-loadtest
 make report-kubernetes-athenz-loadtest
 ```
 
-The reports are written to the repository root. With the gRPC authorizer
-deployed, the suite also generates `client2grpcauthorizer.html`. See the
-[load test guide](../kubernetes/loadtest/README.md#zts-policy-bundle-authorization)
-to run that benchmark on its own.
+The reports are written to the repository root. For the benchmark list and
+commands for running subsets, see the [load test guide](../kubernetes/loadtest/README.md).
 

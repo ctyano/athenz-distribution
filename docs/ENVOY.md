@@ -71,8 +71,8 @@ kubectl -n athenz exec -it deployment/athenz-cli -c athenz-cli — /bin/sh -c "c
 [Load Test Result](https://ctyano.github.io/athenz-distribution/client2grpcauthorizer.html)
 
 The client Envoy forwards requests to `/server`, where the gRPC authorizer
-uses the ZTS policy bundle. See the [load test guide](../kubernetes/loadtest/README.md#zts-policy-bundle-authorization)
-for deployment and local report generation.
+uses the ZTS policy bundle. For deployment and local report generation, see
+the [load test guide](../kubernetes/loadtest/README.md).
 
 ### tokensidecar
 

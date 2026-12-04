@@ -116,7 +116,7 @@ jobs:
               # Download docker image to a tarball
               docker pull --platform $platform ${{ env.DOCKER_REGISTRY_URL }}/${{ env.DOCKER_REGISTRY_OWNER }}/${image}:$tag
               arch=$(echo $platform | sed -e 's/\([^/]*\)\/\([^/]*\).*/\2/g')
-              docker save ${{ env.DOCKER_REGISTRY_URL }}/${{ env.DOCKER_REGISTRY_OWNER }}/${image}:$tag -o ${image}_${arch}.tgz
+              docker save --platform "$platform" ${{ env.DOCKER_REGISTRY_URL }}/${{ env.DOCKER_REGISTRY_OWNER }}/${image}:$tag -o ${image}_${arch}.tgz
               docker image prune -fa
               # Decompress docker image tarball
               mkdir ${image}_${arch} && tar xvf ${image}_${arch}.tgz --directory ${image}_${arch}

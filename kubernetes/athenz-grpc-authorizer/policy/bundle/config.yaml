@@ -1,0 +1,30 @@
+plugins:
+  envoy_ext_authz_grpc:
+    addr: :9191
+    path: athenz/authorizer/authz/allow
+
+services:
+  zts:
+    url: https://athenz-zts-server.athenz:4443/zts/v1
+    tls:
+      ca_cert: /var/run/athenz/ca.crt
+    credentials:
+      client_tls:
+        cert: /var/run/athenz/tls.crt
+        private_key: /var/run/athenz/tls.key
+
+keys:
+  # OPA selects this key explicitly, so a ZTS pod name change does not change trust.
+  zts-bundle:
+    algorithm: RS256
+
+bundles:
+  authorizer:
+    service: zts
+    resource: domain/athenz/bundle/authorizer
+    polling:
+      min_delay_seconds: 10
+      max_delay_seconds: 20
+    signing:
+      keyid: zts-bundle
+      scope: "athenz:bundle.authorizer"

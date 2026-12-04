@@ -22,6 +22,11 @@ else
 REPORT_OPTION :=
 endif
 
+BUNDLE_LOADTEST_CASE := client2grpcauthorizer
+BUNDLE_LOADTEST_DEPLOYMENT := deployment/authorizer-deployment
+
+.PHONY: run-athenz-grpc-authorizer-loadtest report-athenz-grpc-authorizer-loadtest
+
 debug:
 	@echo $(PUSH)
 
@@ -67,6 +72,8 @@ run-athenz-envoy-loadtest:
 	CASE=client2webhookauthzjwt; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "echo \"GET https://client.athenz.svc.cluster.local/$$CASE\" | vegeta attack -workers=100 -rate=100 -duration=30s -keepalive false | tee /data/$$CASE.bin | vegeta report"
 	CASE=client2webhookauthzmtlsjwt; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "echo \"GET https://client.athenz.svc.cluster.local/$$CASE\" | vegeta attack -workers=100 -rate=100 -duration=30s -keepalive false | tee /data/$$CASE.bin | vegeta report"
 	CASE=client2authzproxy; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "echo \"GET https://client.athenz.svc.cluster.local/$$CASE\" | vegeta attack -workers=100 -rate=100 -duration=30s -keepalive false | tee /data/$$CASE.bin | vegeta report"
+	@bundle_deployment=$$(kubectl -n provider get $(BUNDLE_LOADTEST_DEPLOYMENT) --ignore-not-found -o name) || exit 1; \
+	if [ -n "$$bundle_deployment" ]; then $(MAKE) run-athenz-grpc-authorizer-loadtest; fi
 	@echo ""
 	@echo "**************************************"
 	@echo "**  Loadtest completed successfully **"
@@ -84,11 +91,24 @@ report-athenz-envoy-loadtest:
 	CASE=client2webhookauthzjwt; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "cat /data/$$CASE.bin | vegeta report -reporter=plot" > ../../$$CASE.html
 	CASE=client2webhookauthzmtlsjwt; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "cat /data/$$CASE.bin | vegeta report -reporter=plot" > ../../$$CASE.html
 	CASE=client2authzproxy; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "cat /data/$$CASE.bin | vegeta report -reporter=plot" > ../../$$CASE.html
+	@bundle_deployment=$$(kubectl -n provider get $(BUNDLE_LOADTEST_DEPLOYMENT) --ignore-not-found -o name) || exit 1; \
+	if [ -n "$$bundle_deployment" ]; then $(MAKE) report-athenz-grpc-authorizer-loadtest; fi
 	@echo ""
 	@echo "**************************************"
 	@echo "* Loadtest result is printed to html *"
 	@echo "**************************************"
 	@echo ""
+
+run-athenz-grpc-authorizer-loadtest:
+	kubectl -n provider rollout status $(BUNDLE_LOADTEST_DEPLOYMENT) --timeout=240s
+	kubectl -n athenz exec deployment/vegeta -- /bin/sh -ec '\
+	  printf "%s\n" "GET https://client.athenz.svc.cluster.local/$(BUNDLE_LOADTEST_CASE)" | \
+	    vegeta attack -workers=100 -rate=100 -duration=30s -keepalive=false -output=/data/$(BUNDLE_LOADTEST_CASE).bin; \
+	  vegeta report -inputs=/data/$(BUNDLE_LOADTEST_CASE).bin'
+
+report-athenz-grpc-authorizer-loadtest:
+	kubectl -n athenz exec deployment/vegeta -- \
+	  vegeta report -reporter=plot -inputs=/data/$(BUNDLE_LOADTEST_CASE).bin > ../../$(BUNDLE_LOADTEST_CASE).html
 
 run-athenz-sidecar-loadtest:
 	CASE=tokensidecar; kubectl -n athenz exec deployment/vegeta -- /bin/sh -c "echo \"GET https://client.athenz.svc.cluster.local/$$CASE\" | vegeta attack -header \"X-Athenz-Domain: athenz\" -header \"X-Athenz-Role: envoyclients\" -workers=100 -rate=100 -duration=30s -keepalive false | tee /data/$$CASE.bin | vegeta report"

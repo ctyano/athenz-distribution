@@ -407,7 +407,7 @@ data:
     # The ZMS Domain Syncer writes domain objects in JWSDomain format (not the
     # legacy SignedDomain format), so this must be enabled or ZTS will fail to
     # parse them (DataStore.processSignedDomain NullPointerException).
-    #athenz.zts.zms_domain_jws_support=true
+    athenz.zts.zms_domain_jws_support=true
 
     # Boolean setting to force users to request role tokens for specific
     # roles rather than for domain which will includes all the roles the
@@ -888,6 +888,11 @@ data:
 
     # https://github.com/AthenZ/athenz/blob/master/servers/zts/src/test/resources/ca-bundle-file.json
     athenz.zts.cert_authority_bundles_fname=/opt/athenz/zts/conf/zts_server/ca-bundle-file.json
+
+    # Policy bundles must be received in signed JWS domain data before ZTS serves them.
+    athenz.zts.bundle_enabled=true
+    athenz.zts.bundle_signing_enabled=true
+    athenz.zts.bundle_include_jwks=true
 kind: ConfigMap
 metadata:
   name: athenz-zts-conf

@@ -194,7 +194,6 @@ patch-athenz-zts-s3-change-log-store:
 	@$(SED_INPLACE) '/^#athenz.zts.aws_bucket_name=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^#athenz.zts.aws_region_name=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^#athenz.zts.aws_s3_endpoint=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
-	@$(SED_INPLACE) '/^#athenz.zts.zms_domain_jws_support=/s/^#//' athenz-zts-server/kustomize/conf/zts.properties
 
 clean-patch-athenz-zts-s3-change-log-store:
 	@$(MAKE) replace-system-properties \
@@ -204,7 +203,6 @@ clean-patch-athenz-zts-s3-change-log-store:
 	@$(SED_INPLACE) '/^athenz.zts.aws_bucket_name=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^athenz.zts.aws_region_name=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 	@$(SED_INPLACE) '/^athenz.zts.aws_s3_endpoint=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
-	@$(SED_INPLACE) '/^athenz.zts.zms_domain_jws_support=/s/^/#/' athenz-zts-server/kustomize/conf/zts.properties
 
 switch-athenz-zts-change-log-store: patch-athenz-zts-s3-change-log-store
 	kubectl apply -k athenz-zts-server/kustomize
@@ -273,8 +271,7 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 		$(DOCKERIO_REGISTRY)/cfssl/cfssl:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest \
-		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy \
-		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-static \
+		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \
 		$(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest \
 		$(DOCKERIO_REGISTRY)/dexidp/dex:latest \
@@ -448,14 +445,17 @@ kustomize-edit-athenz-grpc-authorizer-image: install-kustomize
 	if [ "$(DOCKERIO_REGISTRY)" != "docker.io" ]; then \
 	( \
 	cd athenz-grpc-authorizer \
-	&& kustomize edit set image docker.io/openpolicyagent/opa:latest-envoy=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy \
+	&& kustomize edit set image docker.io/openpolicyagent/opa:latest-envoy-static=$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static \
 	&& kustomize edit set image docker.io/envoyproxy/envoy:v1.34-latest=$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 	&& kustomize edit set image docker.io/ealen/echo-server:latest=$(DOCKERIO_REGISTRY)/ealen/echo-server:latest \
 	) \
 	fi
 
 setup-athenz-grpc-authorizer: kustomize-edit-athenz-grpc-authorizer-image
-	kubectl apply -k athenz-grpc-authorizer
+	@$(MAKE) -C athenz-grpc-authorizer deploy
+
+test-athenz-grpc-authorizer:
+	@$(MAKE) -C athenz-grpc-authorizer test
 
 check-athenz:
 	WAITING_TIMEOUT=90s; \
@@ -743,13 +743,24 @@ test-athenz-envoy2authzproxy:
 	@echo "**************************************"
 	@echo ""
 
-test-athenz-showcases: test-athenz-workloads test-athenz-envoy2echoserver test-athenz-envoy2echoserver test-athenz-envoy2envoyextauthz test-athenz-envoy2envoyfilter test-athenz-envoy2authzproxy
+test-athenz-envoy2grpc-authorizer:
+	@$(MAKE) -C athenz-grpc-authorizer demo
+
+test-athenz-showcases: test-athenz-workloads test-athenz-envoy2echoserver \
+	test-athenz-envoy2envoyextauthz test-athenz-envoy2envoyfilter test-athenz-envoy2authzproxy \
+	test-athenz-envoy2grpc-authorizer
 
 deploy-athenz-loadtest:
 	@$(MAKE) -C loadtest deploy-athenz-loadtest test-athenz-loadtest
 
 test-athenz-envoy-loadtest:
 	@$(MAKE) -C loadtest run-athenz-envoy-loadtest
+
+test-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C loadtest test-athenz-loadtest run-athenz-grpc-authorizer-loadtest
+
+report-athenz-grpc-authorizer-loadtest:
+	@$(MAKE) -C loadtest report-athenz-grpc-authorizer-loadtest
 
 test-athenz-loadtest:
 	@$(MAKE) -C loadtest test-athenz-loadtest

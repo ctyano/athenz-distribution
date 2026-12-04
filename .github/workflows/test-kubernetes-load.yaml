@@ -271,6 +271,10 @@ jobs:
           # Replace this with your test command
           make test-kubernetes-athenz-envoy2authzproxy
 
+      - name: Deploy and check the ZTS policy bundle showcase
+        run: |
+          make deploy-kubernetes-athenz-grpc-authorizer test-kubernetes-athenz-envoy2grpc-authorizer
+
       # A GitHub Action to deploy application to a Kubernetes cluster
       -
         name: Deploy Applicationfor athenz-loadtest

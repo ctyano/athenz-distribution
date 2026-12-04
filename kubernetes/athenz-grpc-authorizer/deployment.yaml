@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: opa
-          image: docker.io/openpolicyagent/opa:latest-envoy
+          image: docker.io/openpolicyagent/opa:latest-envoy-static
           imagePullPolicy: IfNotPresent
           args:
             - run
@@ -25,18 +25,11 @@ spec:
             - --log-format=json
             - --log-level=info
             - --config-file=/etc/opa/config/config.yaml
-            - --addr=0.0.0.0:8181
+            - --set-file=keys.zts-bundle.key=/var/run/athenz/zts.public.pem
+            - --addr=127.0.0.1:8181
             - --diagnostic-addr=0.0.0.0:8282
-            - --ignore=.*
             - --disable-telemetry
-            - /etc/opa/policy
-          env:
-            - name: OPA_CACERT_PATH
-              value: /var/run/athenz/ca.crt
           ports:
-            - name: http
-              containerPort: 8181
-              protocol: TCP
             - name: diagnostic
               containerPort: 8282
               protocol: TCP
@@ -44,26 +37,23 @@ spec:
               containerPort: 9191
               protocol: TCP
           volumeMounts:
-            - name: policy
-              mountPath: /etc/opa/policy
-              readOnly: true
             - name: config
               mountPath: /etc/opa/config
               readOnly: true
             - name: admin-tls
               mountPath: /var/run/athenz
               readOnly: true
-          resources: &opa-resources
+          resources:
             requests:
               cpu: 1m
               memory: 64Mi
             limits:
-              cpu: 2m
+              cpu: 100m
               memory: 128Mi
           readinessProbe:
             httpGet:
-              path: /health?plugins
-              port: 8181
+              path: /health?bundles&plugins
+              port: diagnostic
               scheme: HTTP
             initialDelaySeconds: 0
             periodSeconds: 10
@@ -71,19 +61,16 @@ spec:
           image: docker.io/envoyproxy/envoy:v1.34-latest
           imagePullPolicy: IfNotPresent
           ports:
-            - name: https
-              containerPort: 443
-              protocol: TCP
-            - name: http
+            - name: envoy-http
               containerPort: 8080
               protocol: TCP
-          command: 
+          command:
             - /usr/local/bin/envoy
           args:
             - -c
             - /etc/envoy/config.yaml
             - -l
-            - debug
+            - info
           resources: &envoy-resources
             limits:
               cpu: 500m
@@ -95,14 +82,11 @@ spec:
             - name: envoy
               mountPath: /etc/envoy
               readOnly: true
-            - name: admin-tls
-              mountPath: /var/run/athenz
-              readOnly: true
         - name: echoserver
           image: docker.io/ealen/echo-server:latest
           imagePullPolicy: IfNotPresent
           ports:
-            - name: http
+            - name: echo-http
               containerPort: 3000
               protocol: TCP
           env:
@@ -119,9 +103,6 @@ spec:
             items:
               - key: config.yaml
                 path: config.yaml
-        - name: policy
-          configMap:
-            name: authorizer-policy
         - name: config
           configMap:
             name: authorizer-config

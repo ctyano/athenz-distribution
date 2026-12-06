@@ -6,6 +6,7 @@ name: Check remote repositories and create corresponding tag
 # documentation.
 
 on:
+  workflow_call:
   # If any commit message in your push or the HEAD commit of your PR contains the strings
   # [skip ci], [ci skip], [no ci], [skip actions], or [actions skip]
   # workflows triggered on the push or pull_request events will be skipped.
@@ -13,9 +14,6 @@ on:
   schedule:
     - cron: '0 21 * * *' # Everyay 21:00 UTC, Everyday 06:00 JST
   workflow_dispatch:
-  pull_request:
-    branches:
-      - main
 
 env:
   DOCKER_REGISTRY_URL: ghcr.io

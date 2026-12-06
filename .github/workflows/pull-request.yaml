@@ -1,0 +1,159 @@
+name: Validate pull requests
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+      helm: ${{ steps.changed.outputs.helm }}
+      identityprovider: ${{ steps.changed.outputs.identityprovider }}
+      vault: ${{ steps.changed.outputs.vault }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Select checks for the PR changes
+        id: changed
+        shell: bash
+        run: |
+          code=false
+          helm=false
+          identityprovider=false
+          vault=false
+          git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/pr-paths"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              .gemini/*|docs/*) ;;
+              */*) code=true ;;
+              *.md) ;;
+              *) code=true ;;
+            esac
+            case "$path" in
+              .github/workflows/test-kubernetes-helm.yaml|charts/*|kubernetes/*|Makefile)
+                helm=true ;;
+            esac
+            case "$path" in
+              .github/workflows/test-identityprovider.yaml|kubernetes/athenz-identityprovider/kustomize/athenz-identityprovider-policy|kubernetes/athenz-identityprovider/kustomize/athenz-identityprovider-policy/*)
+                identityprovider=true ;;
+            esac
+            case "$path" in
+              .github/workflows/test-kubernetes-vault.yaml|kubernetes/vault/*|kubernetes/Makefile|Makefile|kubernetes/athenz-zts-server/kustomize/patch-vault-approle.yaml|kubernetes/athenz-zts-server/kustomize/conf/zts.properties)
+                vault=true ;;
+            esac
+          done < "$RUNNER_TEMP/pr-paths"
+          printf '%s\n' "code=$code" "helm=$helm" "identityprovider=$identityprovider" "vault=$vault" >> "$GITHUB_OUTPUT"
+
+  remote:
+    uses: ./.github/workflows/check-remote.yaml
+    permissions:
+      actions: write
+      contents: write
+
+  compose:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/test-docker-compose.yaml
+    secrets: inherit
+
+  images:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/docker-build-publish.yaml
+    with:
+      publish_images: false
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit
+
+  packages:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/github-releases.yaml
+    permissions:
+      contents: write
+      packages: read
+    secrets: inherit
+
+  kubernetes:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/test-kubernetes.yaml
+    secrets: inherit
+
+  crypki:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/test-kubernetes-crypki-softhsm.yaml
+    secrets: inherit
+
+  syncer:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/test-kubernetes-syncer.yaml
+    secrets: inherit
+
+  userauth:
+    needs: paths
+    if: needs.paths.outputs.code == 'true'
+    uses: ./.github/workflows/test-kubernetes-userauth.yaml
+    secrets: inherit
+
+  helm:
+    needs: paths
+    if: needs.paths.outputs.helm == 'true'
+    uses: ./.github/workflows/test-kubernetes-helm.yaml
+
+  identityprovider:
+    needs: paths
+    if: needs.paths.outputs.identityprovider == 'true'
+    uses: ./.github/workflows/test-identityprovider.yaml
+    secrets: inherit
+
+  vault:
+    needs: paths
+    if: needs.paths.outputs.vault == 'true'
+    uses: ./.github/workflows/test-kubernetes-vault.yaml
+    secrets: inherit
+
+  build:
+    # main branch protection requires this GitHub Actions check by name.
+    name: build
+    needs: [paths, remote, compose, images, packages, kubernetes, crypki, syncer, userauth, helm, identityprovider, vault]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require every applicable PR check to succeed
+        env:
+          CHECKS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            def expected($selected):
+              if $selected == "true" then "success"
+              elif $selected == "false" then "skipped"
+              else error("Missing path selection")
+              end;
+
+            .paths.outputs as $paths
+            | .paths.result == "success" and .remote.result == "success"
+              and all(
+                .compose, .images, .packages, .kubernetes, .crypki, .syncer, .userauth;
+                .result == expected($paths.code)
+              )
+              and .helm.result == expected($paths.helm)
+              and .identityprovider.result == expected($paths.identityprovider)
+              and .vault.result == expected($paths.vault)
+          ' <<< "$CHECKS"

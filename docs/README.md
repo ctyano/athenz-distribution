@@ -38,19 +38,6 @@ Start exploring today and take full control of your cloud access management with
 
 - [List of Athenz package distribution](DISTRIBUTIONS.md)
 
-## Pull request checks and Dependabot auto-merge
-
-[Validate pull requests](../.github/workflows/pull-request.yaml) runs the checks
-that apply to the changes in each PR targeting `main`. Its final `build` job
-reports success to branch protection after those checks succeed.
-
-[Enable auto-merge for Dependabot](../.github/workflows/dependabot-auto-merge.yaml)
-queues a squash merge for Dependabot PRs from this repository. GitHub merges
-them after the required `build` check and any other branch protection
-requirements are satisfied. Enable **Allow auto-merge** and **Allow squash
-merging** under **Settings → General → Pull Requests**, and keep the
-GitHub Actions `build` status check required on `main`.
-
 # Explore the full showcase on Kubernetes
 
 - [Showcases for Kubernetes](SHOWCASES_KUBERNETES.md)

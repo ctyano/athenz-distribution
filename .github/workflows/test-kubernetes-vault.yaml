@@ -12,16 +12,6 @@ on:
   # https://github.blog/changelog/2021-02-08-github-actions-skip-pull-request-and-push-workflows-with-skip-ci/
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/test-kubernetes-vault.yaml'
-      - 'kubernetes/vault/**'
-      - 'kubernetes/Makefile'
-      - 'Makefile'
-      - 'kubernetes/athenz-zts-server/kustomize/patch-vault-approle.yaml'
-      - 'kubernetes/athenz-zts-server/kustomize/conf/zts.properties'
 
 env:
   # Use docker.io for Docker Hub if empty

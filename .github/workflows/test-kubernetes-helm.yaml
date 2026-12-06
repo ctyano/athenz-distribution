@@ -20,7 +20,7 @@ permissions:
   packages: read
 
 env:
-  DOCKER_REGISTRY: ghcr.io/ctyano/
+  DOCKER_REGISTRY: ghcr.io/${{ github.repository_owner }}/
   DOCKER_REGISTRY_EXTERNAL: ghcr.io/ctyano/
   DOCKERIO_REGISTRY: docker.io
   QUAYIO_REGISTRY: quay.io
@@ -139,8 +139,8 @@ jobs:
             helm upgrade --install "showcase-$phase" "$chart" --namespace default \
               "${helm_values[@]}" \
               --set "phase=$phase" \
-              --set-string "registries.internal=${DOCKER_REGISTRY:-ghcr.io/ctyano/}" \
-              --set-string "registries.external=${DOCKER_REGISTRY_EXTERNAL:-ghcr.io/ctyano/}" \
+              --set-string "registries.internal=$DOCKER_REGISTRY" \
+              --set-string "registries.external=$DOCKER_REGISTRY_EXTERNAL" \
               --set-string "registries.dockerio=${DOCKERIO_REGISTRY:-docker.io}" \
               --set-string "registries.quayio=${QUAYIO_REGISTRY:-quay.io}" \
               --set-string "athenzImageTag=$image_tag" \

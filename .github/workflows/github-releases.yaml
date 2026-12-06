@@ -23,7 +23,6 @@ env:
   NFPM_SOURCE_IMAGES: athenz-db,athenz-zms-server,athenz-zts-server,athenz-cli
   NFPM_TARGET_PACKAGER: apk,deb,rpm
   NFPM_TARGET_COMPONENTS: zms,zts,cli
-  GITHUB_REPOSITORY: ctyano/athenz-distribution
   TRACKING_GIT_REPO: AthenZ/athenz
 
 jobs:
@@ -165,7 +164,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -ex
+          set -euo pipefail
 
           if [[ ${{ github.event_name != 'pull_request' && github.event.inputs.target_version != '' && github.event.inputs.target_version != github.event.inputs.current_version }} \
           && "${{ github.event.inputs.target_version }}" =~ .*([0-9]+.[0-9]+.[0-9]+).* ]]; then
@@ -178,13 +177,11 @@ jobs:
           AUTH_HEADER="Authorization: Bearer $GITHUB_TOKEN"
           ACCEPT_HEADER="Accept: application/vnd.github+json"
 
-          job=$(curl -s -H "$ACCEPT_HEADER" -H "$AUTH_HEADER" \
-            "https://api.github.com/repos/ctyano/athenz-distribution/actions/runs" | \
-            jq -r ".workflow_runs.[] | select(.event == \"workflow_dispatch\" and .head_branch == \"$tag\") | .html_url" | head -n 1)
-
-          body=$(curl -s -H "$ACCEPT_HEADER" -H "$AUTH_HEADER" \
-            "https://api.github.com/repos/${{ env.TRACKING_GIT_REPO }}/releases" | \
-            jq -r ".[] | select(.tag_name == \"$tag\") | \"# [\"+.name+\"](\"+.html_url+\")\n\nThis version is tested at: $job\"" | head -n 1)
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body=$(curl -fsS -H "$ACCEPT_HEADER" -H "$AUTH_HEADER" \
+            "$GITHUB_API_URL/repos/$TRACKING_GIT_REPO/releases" | \
+            jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | "# [\(.name)](\(.html_url))"')
+          body="${body}${body:+$'\n\n'}This version is tested at: $run_url"
 
           # Use jq to safely construct the JSON payload
           # This correctly escapes newlines and quotes in $body
@@ -201,11 +198,11 @@ jobs:
             }')
 
           # Post the release using the safely constructed payload
-          curl \
+          curl --fail-with-body -sS \
             -XPOST \
             -H "$ACCEPT_HEADER" \
             -H "$AUTH_HEADER" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases" \
             -d "$JSON_PAYLOAD"
 
       # A GitHub Action to upload release assets
@@ -217,21 +214,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -x
+          set -euo pipefail
           if [[ ${{ github.event_name != 'pull_request' && github.event.inputs.target_version != '' && github.event.inputs.target_version != github.event.inputs.current_version }} \
           && "${{ github.event.inputs.target_version }}" =~ .*([0-9]+.[0-9]+.[0-9]+).* ]]; then
             tag="$(echo v${{ github.event.inputs.target_version }} | sed -e 's/.*\([0-9]+.[0-9]+.[0-9]+\).*/\1/g')"
           else
             tag=$(git tag --points-at HEAD)
           fi
-          release_id=$(curl \
+          release_id=$(curl -fsS \
             -XGET \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/$tag" \
-            | jq '.id')
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            | jq -er '.id')
           for file in $(echo ${{ env.NFPM_TARGET_PACKAGER }} | sed -e 's/\([^,]*\)/\*.\1/g' | tr "," "\n"); do
-            curl \
+            curl --fail-with-body -sS \
               -XPOST \
               -H "Accept: application/vnd.github+json" \
               -H "Authorization: Bearer $GITHUB_TOKEN" \

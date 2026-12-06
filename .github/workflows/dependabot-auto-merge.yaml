@@ -10,7 +10,8 @@ permissions: {}
 jobs:
   auto_merge:
     if: >-
-      github.repository == 'ctyano/athenz-distribution' &&
+      (github.repository == 'ctyano/athenz-distribution' ||
+       github.repository == 'athenz-community/athenz-distribution') &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
@@ -25,4 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
+        run: |
+          allow_auto_merge=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.allow_auto_merge')
+          if [[ "$allow_auto_merge" == true ]]; then
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
+          fi

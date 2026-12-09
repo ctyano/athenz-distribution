@@ -12,7 +12,7 @@ This unofficial Athenz distribution makes it easier to build, install, and try A
 | Build and source selection | Upstream checkout, version resolution, overlays, image tags, and top-level commands | [Makefile](Makefile), [patchfiles](patchfiles/), [submodule definitions](.gitmodules) |
 | Docker | Dockerfiles, entrypoints, runtime defaults, and Compose lifecycle | [docker](docker/), [Compose](docker/docker-compose.yaml), [Compose build](docker/docker-compose-build.yaml), [Docker Makefile](docker/Makefile) |
 | Kubernetes and kind | Kustomize resources, bootstrap, image loading, and scenario tests | [kubernetes](kubernetes/), [Kubernetes Makefile](kubernetes/Makefile), [Kubernetes showcases](docs/SHOWCASES_KUBERNETES.md), [user authentication showcases](docs/SHOWCASES_USERAUTH_KUBERNETES.md) |
-| Helm | Phase order, values, hook Jobs, and bundled Kubernetes resources | [showcase chart](charts/athenz-showcase/README.md), [values](charts/athenz-showcase/values.yaml) |
+| Helm | Installation, phase order, values, and chart validation | [standalone showcase chart](https://github.com/athenz-community/athenz-helm-chart) |
 | Certificates | OpenSSL profiles and local certificate preparation | [openssl](openssl/), [certificate guide](docs/CERTIFICATES.md) |
 | CI and releases | Test scenarios, image builds, package layouts, and publication | [GitHub Actions](.github/workflows/), [nFPM definitions](nfpm/) |
 
@@ -46,9 +46,8 @@ Read the relevant README, Make recipe, and workflow before changing behavior. Ch
 
 ## Docker Compose and Kubernetes showcases
 
-- Check the corresponding Docker, Kustomize, and Helm configurations when changing shared runtime behavior. Review image references, mounted paths, ConfigMaps, certificate inputs, and service endpoints that the change affects
-- Make shared manifest changes in the Kustomize sources and refresh the affected files in `charts/athenz-showcase/files/manifests/` with `make -C kubernetes sync-helm-manifests` after preparing the source Kustomizations' generated inputs. Use `HELM_MANIFESTS_DEST` to regenerate into a separate directory when comparing output or preserving local edits
-- Keep Helm phase orchestration, hooks, and user overrides in the chart templates and values. Check the equivalent Make deployment sequence and the Helm CI scenarios when changing bootstrap or readiness behavior
+- Check the corresponding Docker and Kustomize configurations when changing shared runtime behavior. Review image references, mounted paths, ConfigMaps, certificate inputs, and service endpoints that the change affects
+- When Kubernetes changes affect the standalone Helm chart's resources or bootstrap sequence, coordinate the corresponding updates in the [chart repository](https://github.com/athenz-community/athenz-helm-chart)
 - Keep alternate certificate signers and the ZMS Domain Syncer opt-in. The syncer scenario switches ZTS to the S3 change log store after the initial sync succeeds
 - Keep kind image loading aligned with the active `kind-<name>` context or a matching `KIND_CLUSTER_NAME` override. Some deployment targets edit Kustomize image overrides or ZTS properties in place, so inspect the worktree after testing
 
@@ -68,7 +67,6 @@ Run the checks relevant to the changed path. Commands below assume the repositor
 | Shell or workflow | Syntax-check changed shell steps with the shell they use. Check job dependencies, permissions, and publication conditions when editing CI |
 | Docker Compose | From `docker/`, run `docker compose -f docker-compose.yaml config --quiet` for the default Compose file, or use `docker-compose-build.yaml` for the build variant. On a deployed test stack, run `make check-docker-athenz test-docker-athenz` from the root. [Compose CI](.github/workflows/test-docker-compose.yaml) |
 | Kubernetes or OPA | Run `kustomize build` for the affected directory once its generated inputs are available. On a deployed test cluster, run `make check-kubernetes-athenz test-kubernetes-athenz` for the core stack and the relevant `test-kubernetes-*` target for each affected showcase. Run the component's OPA tests for policy changes. [Kubernetes CI](.github/workflows/test-kubernetes.yaml) |
-| Helm | Run `helm lint charts/athenz-showcase --strict --set phase=<phase>` and inspect the rendered resources for affected values. Follow the phase and scenario matrix in CI. [Helm CI](.github/workflows/test-kubernetes-helm.yaml) |
 | Images or packages | Build the affected artifacts and check image tags, target architectures, or package contents as applicable |
 
 - Run `git diff --check` and inspect the final diff. Check new untracked files separately because ordinary `git diff` omits them

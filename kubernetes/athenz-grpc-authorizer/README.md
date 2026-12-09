@@ -15,8 +15,8 @@ allowed; a request without that token receives HTTP 403.
    before starting the updated ZMS.
 2. Apply the updated ZMS and ZTS manifests in this repository. Both bundle
    endpoints, signed JWS domain sync, bundle signing, and JWKS inclusion are
-   enabled in their properties files. The Helm chart's vendored core manifests
-   carry the same settings. Restart the servers after updating their ConfigMaps.
+   enabled in their properties files. Restart the servers after updating their
+   ConfigMaps.
 3. Deploy the standard Athenz workloads with the updated client Envoy config.
    For an existing Kustomize installation, restart `client-deployment` after
    applying the new ConfigMap. The smoke test uses the client's
@@ -24,9 +24,9 @@ allowed; a request without that token receives HTTP 403.
 4. Have `kubectl` and `jq` locally, with access to the Athenz cluster and its
    Secrets.
 
-For Kustomize, set `ATHENZ_IMAGE_TAG=v1.12.52` when deploying the core
-and standard workloads. For Helm, set `athenzImageTag=v1.12.52` on
-the [basic setup phases](../../charts/athenz-showcase/README.md#basic-setup).
+Deploy the core and standard workloads with Make and Kustomize, setting
+`ATHENZ_IMAGE_TAG=v1.12.52`. These manifests include the bundle settings and
+the client Envoy route used by this showcase.
 Once the core and client workload are ready, run from the repository root.
 
 ```sh

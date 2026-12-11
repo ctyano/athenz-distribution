@@ -204,7 +204,8 @@ jobs:
               "name": $name,
               "body": $body,
               "draft": false,
-              "prerelease": false
+              "prerelease": false,
+              "generate_release_notes": true
             }')
 
           # Post the release using the safely constructed payload

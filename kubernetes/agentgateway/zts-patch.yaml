@@ -1,0 +1,18 @@
+spec:
+  template:
+    spec:
+      containers:
+      - name: athenz-zts-server
+        env:
+        - name: ATHENZ__ZTS__OAUTH_PROVIDER_CONFIG_FILE
+          value: /opt/athenz/zts/conf/agentgateway/oauth-provider.json
+        - name: ATHENZ__AUTH__TOKEN_EXCHANGE__EMAIL__DOMAIN
+          value: mcpdemo
+        volumeMounts:
+        - name: agentgateway-oauth-provider
+          mountPath: /opt/athenz/zts/conf/agentgateway
+          readOnly: true
+      volumes:
+      - name: agentgateway-oauth-provider
+        configMap:
+          name: agentgateway-zts-oauth-provider

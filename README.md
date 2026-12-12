@@ -24,6 +24,8 @@ kubectl -n athenz port-forward deployment/athenz-ui 3000:3000
 
 To see how Athenz authorization scenarios work, check out the [Kubernetes Showcase](docs/SHOWCASES_KUBERNETES.md) to run the entire ecosystem.
 
+For Helm installation, use the [Athenz showcase chart](https://github.com/athenz-community/athenz-helm-chart).
+
 ### Named kind clusters
 
 The kind targets use the cluster selected by the current kubectl context. For example, `kind-test` selects the cluster named `test`. Image loading checks that the context matches the selected cluster and loads images into that cluster's nodes.

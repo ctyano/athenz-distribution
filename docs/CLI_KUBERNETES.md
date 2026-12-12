@@ -298,6 +298,105 @@ kubectl -n athenz exec deployment/athenz-cli -it -- \
     && printf "\nValid Access Token\n" || printf "\nInvalid Access Token\n"
 ```
 
+#### Delegating a User Role to a Service with ID-JAG
+
+For a fresh setup, run `make deploy-kubernetes-athenz ATHENZ_IMAGE_TAG=v1.12.53` from the repository root.
+Use the same CLI pod shell for both examples. Run `exit` when done to remove the temporary files.
+
+```
+kubectl -n athenz exec deployment/athenz-cli -it -- sh
+```
+
+Grant `clients` to `user.athenz_admin` and allow `idjag-demo.delegate` to exchange the user's ID token.
+
+```
+zms-cli -addself=false add-domain idjag-demo user.athenz_admin
+zms-cli -d idjag-demo set-domain-template identity_provisioning \
+    instanceprovider=sys.auth.zts service=delegate
+zms-cli -d idjag-demo add-regular-role clients user.athenz_admin
+zms-cli -d idjag-demo add-regular-role exchangers idjag-demo.delegate
+zms-cli -d idjag-demo add-policy jag-exchange \
+    grant zts.jag_exchange to exchangers on role.clients
+sleep 10  # Wait for ZTS to sync the policy.
+```
+
+Get the service certificate and the ZTS public keys.
+
+```
+DEMO_DIR=$(mktemp -d)
+cd "$DEMO_DIR" || exit
+trap 'rm -rf "$DEMO_DIR"' EXIT
+
+zts-svccert -zts "$ZTS" -use-instance-register-token \
+    -svc-key-file "$ZMS_CLI_KEY_FILE" -svc-cert-file "$ZMS_CLI_CERT_FILE" \
+    -domain idjag-demo -service delegate -provider sys.auth.zts -instance idjag-demo \
+    -dns-domain zts.athenz.cloud -private-key delegate.key.pem -cert-file delegate.cert.pem
+
+curl -fsS --key "$ZMS_CLI_KEY_FILE" --cert "$ZMS_CLI_CERT_FILE" \
+    "$ZTS/oauth2/keys?rfc=true" > jwks.json
+```
+
+As `user.athenz_admin`, get an ID token for `idjag-demo.delegate`.
+
+```
+zts-idtoken -zts "$ZTS" \
+    -svc-key-file "$ZMS_CLI_KEY_FILE" -svc-cert-file "$ZMS_CLI_CERT_FILE" \
+    -client-id idjag-demo.delegate -scope openid -nonce "$(openssl rand -hex 16)" \
+    -expire-time 5 > user.id.jwt
+```
+
+As `idjag-demo.delegate`, exchange the user's ID token for an ID-JAG and redeem it for an access token.
+
+```
+zts-accesstoken -zts "$ZTS" -svc-key-file delegate.key.pem -svc-cert-file delegate.cert.pem \
+    -grant-type token-exchange -requested-token-type id-jag -subject-token user.id.jwt \
+    -domain idjag-demo -roles clients -audience "$ZTS" -expire-time 5 -token-only > user.idjag.jwt
+
+zts-accesstoken -zts "$ZTS" -svc-key-file delegate.key.pem -svc-cert-file delegate.cert.pem \
+    -grant-type jwt-bearer -assertion user.idjag.jwt -domain idjag-demo -roles clients -token-only \
+    | step crypto jws verify --jwks jwks.json | jq '{sub, client_id, aud, scp}'
+```
+
+#### Exchanging Access Tokens with RFC 8693
+
+Add the exchange policies and get the user's access token.
+
+```
+zms-cli -d idjag-demo add-policy token-target-exchange \
+    grant zts.token_target_exchange to exchangers on idjag-demo:idjag-demo:role.clients
+zms-cli -d idjag-demo add-policy token-source-exchange \
+    grant zts.token_source_exchange to exchangers on idjag-demo:idjag-demo
+sleep 10  # Wait for ZTS to sync the policies.
+
+zts-accesstoken -zts "$ZTS" \
+    -svc-key-file "$ZMS_CLI_KEY_FILE" -svc-cert-file "$ZMS_CLI_CERT_FILE" \
+    -domain idjag-demo -roles clients -actor idjag-demo.delegate -expire-time 5 -token-only > user.access.jwt
+```
+
+For impersonation, exchange the user's access token as the service.
+
+```
+zts-accesstoken -zts "$ZTS" -svc-key-file delegate.key.pem -svc-cert-file delegate.cert.pem \
+    -grant-type token-exchange -requested-token-type access_token \
+    -subject-token-type access_token -subject-token user.access.jwt \
+    -domain idjag-demo -roles clients -token-only \
+    | step crypto jws verify --jwks jwks.json | jq '{sub, act, scp}'
+```
+
+For delegation, include the service's actor token.
+
+```
+zts-accesstoken -zts "$ZTS" -svc-key-file delegate.key.pem -svc-cert-file delegate.cert.pem \
+    -domain idjag-demo -roles exchangers -expire-time 5 -token-only > actor.access.jwt
+
+zts-accesstoken -zts "$ZTS" -svc-key-file delegate.key.pem -svc-cert-file delegate.cert.pem \
+    -grant-type token-exchange -requested-token-type access_token \
+    -subject-token-type access_token -subject-token user.access.jwt \
+    -actor-token-type access_token -actor-token actor.access.jwt \
+    -domain idjag-demo -roles clients -token-only \
+    | step crypto jws verify --jwks jwks.json | jq '{sub, act, scp}'
+```
+
 #### Retriving Role Cert
 
 ```

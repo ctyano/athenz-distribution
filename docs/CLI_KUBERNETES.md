@@ -298,114 +298,164 @@ kubectl -n athenz exec deployment/athenz-cli -it -- \
     && printf "\nValid Access Token\n" || printf "\nInvalid Access Token\n"
 ```
 
-#### Retrieving JAG Token
+#### Delegating a user's role to a service with ID-JAG
 
-JWT Authorization Grant (JAG) tokens delegate the authority of an external identity provider ID token to
-a service or an AI agent, allowing it to request an access token for the principal.
+In this example, `user.athenz_admin` gives `idjag-demo.delegate` an ID token addressed to that service.
+The service uses its own X.509 certificate to obtain an ID-JAG for the user's `idjag-demo:role.clients`
+role and redeem it for an access token. Only the ID token is handed over between the two identities.
 
-First, obtain an ID token from an external identity provider (e.g. Keycloak) and save it to a file.
+Follow the Kubernetes setup in the [repository README](../README.md). From the repository root,
+deploy a fresh showcase with `make deploy-kubernetes-athenz ATHENZ_IMAGE_TAG=v1.12.53`.
+Open a shell in the CLI pod and run the remaining blocks in that same pod shell.
 
-Next, issue the JAG token by exchanging the ID token with the `token-exchange` grant type.
-The `-requested-token-type` argument defaults to `urn:ietf:params:oauth:token-type:id-jag`, so it can be omitted.
-
-```
-kubectl -n athenz exec deployment/athenz-cli -it -- \
-    zts-accesstoken \
-        -grant-type token-exchange \
-        -domain athenz.demo \
-        -roles clients \
-        -subject-token /tmp/athenz_user.id_token.jwt \
-        -audience home.athenz_admin \
-        -zts https://athenz-zts-server.athenz:4443/zts/v1 \
-        -svc-key-file /var/run/athenz/athenz_admin.private.pem \
-        -svc-cert-file /var/run/athenz/athenz_admin.cert.pem \
-    | jq -r .id_token
+```sh
+kubectl -n athenz exec -it deployment/athenz-cli -- sh
 ```
 
-Note: JAG token issue requires X.509 certificate credentials (`-svc-key-file`/`-svc-cert-file`).
-The requesting principal must be authorized to perform the exchange for the requested roles via the
-`zts.jag_exchange` action.
+Create the demo domain and enroll its service with the showcase ZTS instance provider. Give the user
+the `clients` role and give the service permission to exchange an ID token for that role.
 
-#### Retrieving Access Token via JAG Token Exchange
+```sh
+ZMS=https://athenz-zms-server.athenz:4443/zms/v1
+ZTS=https://athenz-zts-server.athenz:4443/zts/v1
+USER_KEY=/var/run/athenz/athenz_admin.private.pem
+USER_CERT=/var/run/athenz/athenz_admin.cert.pem
+umask 077
+DEMO_DIR=$(mktemp -d)
+trap 'rm -rf "$DEMO_DIR"' EXIT
 
-A JAG token can be exchanged for an access token using the `jwt-bearer` grant type.
+zms() {
+    zms-cli -z "$ZMS" -key "$USER_KEY" -cert "$USER_CERT" "$@"
+}
 
-```
-kubectl -n athenz exec deployment/athenz-cli -it -- \
-    zts-accesstoken \
-        -grant-type jwt-bearer \
-        -domain athenz.demo \
-        -roles clients \
-        -assertion /tmp/home.athenz_admin.showcase.idjag.jwt \
-        -zts https://athenz-zts-server.athenz:4443/zts/v1 \
-        -svc-key-file /var/run/athenz/athenz_admin.private.pem \
-        -svc-cert-file /var/run/athenz/athenz_admin.cert.pem \
-    | jq -r .access_token
-```
+zms -addself=false add-domain idjag-demo user.athenz_admin
+zms -d idjag-demo set-domain-template identity_provisioning instanceprovider=sys.auth.zts service=delegate
+zms -d idjag-demo add-regular-role clients user.athenz_admin
+zms -d idjag-demo add-regular-role exchangers idjag-demo.delegate
+zms -d idjag-demo add-policy jag-exchange \
+    grant zts.jag_exchange to exchangers on role.clients
 
-#### Retrieving Access Token via Token Exchange
+wait_for_grant() {
+    for attempt in $(seq 1 12); do
+        if curl -fs --max-time 5 --cert "$USER_CERT" --key "$USER_KEY" \
+            "$ZTS/access/$1/$2?principal=idjag-demo.delegate" \
+            | jq -e '.granted == true' >/dev/null; then
+            return 0
+        fi
+        sleep 5
+    done
+    echo "ZTS did not pick up the grant for $1 on $2" >&2
+    exit 1
+}
 
-The `token-exchange` grant type can exchange an ID token or an access token for a new access token
-(RFC 8693). The `-requested-token-type`, `-subject-token-type` and `-actor-token-type` arguments
-accept either the full URN values or the short forms `id-jag`, `id_token`, `access_token` and `jwt`.
+wait_for_grant zts.jag_exchange idjag-demo:role.clients
 
-##### Exchanging an ID token for an access token
+zts-svccert -use-instance-register-token -zts "$ZTS" \
+    -svc-key-file "$USER_KEY" -svc-cert-file "$USER_CERT" \
+    -domain idjag-demo -service delegate -provider sys.auth.zts -instance idjag-demo \
+    -dns-domain zts.athenz.cloud -private-key "$DEMO_DIR/delegate.key.pem" \
+    -cert-file "$DEMO_DIR/delegate.cert.pem"
 
-```
-kubectl -n athenz exec deployment/athenz-cli -it -- \
-    zts-accesstoken \
-        -grant-type token-exchange \
-        -requested-token-type access_token \
-        -subject-token /tmp/athenz_user.id_token.jwt \
-        -subject-token-type id_token \
-        -domain athenz.demo \
-        -audience athenz.demo \
-        -roles clients \
-        -zts https://athenz-zts-server.athenz:4443/zts/v1 \
-        -svc-key-file /var/run/athenz/athenz_admin.private.pem \
-        -svc-cert-file /var/run/athenz/athenz_admin.cert.pem \
-    | jq -r .access_token
-```
+as_user() {
+    tool=$1
+    shift
+    "$tool" -zts "$ZTS" -svc-key-file "$USER_KEY" -svc-cert-file "$USER_CERT" "$@"
+}
 
-##### Exchanging an access token for an access token (Impersonation)
-
-```
-kubectl -n athenz exec deployment/athenz-cli -it -- \
-    zts-accesstoken \
-        -grant-type token-exchange \
-        -requested-token-type access_token \
-        -subject-token /tmp/home.athenz_admin.showcase.access_token.jwt \
-        -subject-token-type access_token \
-        -domain athenz.demo \
-        -audience athenz.demo \
-        -roles clients \
-        -zts https://athenz-zts-server.athenz:4443/zts/v1 \
-        -svc-key-file /var/run/athenz/athenz_admin.private.pem \
-        -svc-cert-file /var/run/athenz/athenz_admin.cert.pem \
-    | jq -r .access_token
+as_delegate() {
+    zts-accesstoken -zts "$ZTS" \
+        -svc-key-file "$DEMO_DIR/delegate.key.pem" \
+        -svc-cert-file "$DEMO_DIR/delegate.cert.pem" "$@"
+}
 ```
 
-##### Exchanging an access token for an access token (Delegation)
+As the user, obtain a short-lived ID token with the delegate service as its audience. The file
+represents the handoff of the ID token from the user to the service in this demo.
 
-For delegation, additionally specify the actor token with `-actor-token` and `-actor-token-type`.
+```sh
+as_user zts-idtoken -client-id idjag-demo.delegate -scope openid \
+    -nonce "$(openssl rand -hex 16)" -expire-time 5 > "$DEMO_DIR/user.id.jwt"
+```
 
+As the service, request an ID-JAG for `clients` and redeem it using the same service certificate.
+The ID-JAG audience is the ZTS OpenID issuer and ZTS binds its `client_id` to the service.
+The CLI's `-token-only` flag writes the issued JWT to the file for the next command.
+
+```sh
+as_delegate -grant-type token-exchange -requested-token-type id-jag \
+    -subject-token-type id_token -subject-token "$DEMO_DIR/user.id.jwt" \
+    -domain idjag-demo -roles clients -audience "$ZTS" -expire-time 5 \
+    -token-only > "$DEMO_DIR/user.idjag.jwt"
+
+as_delegate -grant-type jwt-bearer -assertion "$DEMO_DIR/user.idjag.jwt" \
+    -domain idjag-demo -roles clients -token-only > "$DEMO_DIR/jag.access.jwt"
 ```
-kubectl -n athenz exec deployment/athenz-cli -it -- \
-    zts-accesstoken \
-        -grant-type token-exchange \
-        -requested-token-type access_token \
-        -subject-token /tmp/home.athenz_admin.showcase.access_token.jwt \
-        -subject-token-type access_token \
-        -actor-token /tmp/home.athenz_admin.next_actor.access_token.jwt \
-        -actor-token-type access_token \
-        -domain athenz.demo \
-        -audience athenz.demo \
-        -roles clients \
-        -zts https://athenz-zts-server.athenz:4443/zts/v1 \
-        -svc-key-file /var/run/athenz/athenz_admin.private.pem \
-        -svc-cert-file /var/run/athenz/athenz_admin.cert.pem \
-    | jq -r .access_token
+
+Verify the resulting access token signature and claims. The subject is the user, the client is
+the service, and the scope contains the user's `clients` role.
+
+```sh
+curl -fsS --cert "$USER_CERT" --key "$USER_KEY" \
+    "$ZTS/oauth2/keys?rfc=true" > "$DEMO_DIR/jwks.json"
+step crypto jws verify --jwks "$DEMO_DIR/jwks.json" < "$DEMO_DIR/jag.access.jwt" \
+    | jq -e '.sub == "user.athenz_admin"
+             and .client_id == "idjag-demo.delegate"
+             and .aud == "idjag-demo"
+             and .scp == ["clients"]'
 ```
+
+#### Exchanging access tokens with RFC 8693
+
+The following examples reuse the same domain, user, service, and pod shell. They keep the access
+token audience and role within the demo domain. Configure the source and target exchange policies
+and wait for ZTS to pick them up before requesting the exchanges.
+
+```sh
+zms -d idjag-demo add-policy token-target-exchange \
+    grant zts.token_target_exchange to exchangers on idjag-demo:idjag-demo:role.clients
+zms -d idjag-demo add-policy token-source-exchange \
+    grant zts.token_source_exchange to exchangers on idjag-demo:idjag-demo
+
+wait_for_grant zts.token_source_exchange idjag-demo:idjag-demo
+```
+
+Issue an access token as the user, with `-actor` authorizing the service as `may_act.sub`.
+Issue a separate access token as the service for use as the actor token.
+
+```sh
+as_user zts-accesstoken -domain idjag-demo -roles clients -actor idjag-demo.delegate \
+    -expire-time 5 -token-only > "$DEMO_DIR/user.access.jwt"
+as_delegate -domain idjag-demo -roles exchangers \
+    -expire-time 5 -token-only > "$DEMO_DIR/actor.access.jwt"
+```
+
+For impersonation, submit the subject token with the service's X.509 credentials. ZTS checks
+both the source and target exchange policies.
+
+```sh
+as_delegate -grant-type token-exchange -requested-token-type access_token \
+    -subject-token-type access_token -subject-token "$DEMO_DIR/user.access.jwt" \
+    -domain idjag-demo -roles clients -audience idjag-demo \
+    -token-only > "$DEMO_DIR/impersonated.access.jwt"
+```
+
+For delegation, supply the service's actor token as well. ZTS checks that the actor token subject
+matches both the caller's X.509 identity and the subject token's `may_act.sub` claim.
+
+```sh
+as_delegate -grant-type token-exchange -requested-token-type access_token \
+    -subject-token-type access_token -subject-token "$DEMO_DIR/user.access.jwt" \
+    -actor-token-type access_token -actor-token "$DEMO_DIR/actor.access.jwt" \
+    -domain idjag-demo -roles clients -audience idjag-demo \
+    -token-only > "$DEMO_DIR/delegated.access.jwt"
+
+step crypto jws verify --jwks "$DEMO_DIR/jwks.json" < "$DEMO_DIR/delegated.access.jwt" \
+    | jq -e '.sub == "user.athenz_admin" and .act.sub == "idjag-demo.delegate"'
+```
+
+Direct ID-token-to-access-token exchange requires an ID token with an Athenz source domain as its
+audience and an OAuth `scope` claim that covers the requested roles. The ZTS ID token in this example
+has a service audience, so use the ID-JAG flow above to exchange it.
 
 #### Retriving Role Cert
 

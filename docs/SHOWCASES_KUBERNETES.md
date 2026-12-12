@@ -96,6 +96,12 @@ To run only the gRPC authorization checks or to see how the client forwards
 requests to `/server`, follow the
 [gRPC authorizer showcase](../kubernetes/athenz-grpc-authorizer/README.md).
 
+## MCP tool authorization with agentgateway
+
+The [agentgateway showcase](../kubernetes/agentgateway/README.md) uses ZTS
+to issue and redeem ID-JAGs and shows how the gateway enforces Athenz roles
+on MCP tool discovery and invocation.
+
 ## How to try load testing
 
 After deploying the standard workloads, run these commands from the

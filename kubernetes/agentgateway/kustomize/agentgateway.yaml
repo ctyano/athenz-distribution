@@ -1,0 +1,45 @@
+config:
+  storage:
+    mode: readOnly
+gateways:
+  mcp:
+    port: 8443
+    protocol: HTTPS
+    tls:
+      cert: /showcase-tls/tls.crt
+      key: /showcase-tls/tls.key
+      root: /athenz-ca/ca.cert.pem
+routes:
+- gateways: [mcp]
+  matches:
+  - path: {exact: /mcp}
+  policies:
+    jwtAuth:
+      mode: strict
+      issuer: https://athenz-zts-server.athenz:4443/zts/v1
+      audiences: [mcpdemo]
+      jwks:
+        file: /showcase-jwks/keys.json
+    extAuthz:
+      host: 127.0.0.1:8080
+      protocol:
+        http:
+          path: '"/binding"'
+          addRequestHeaders:
+            :method: '"POST"'
+            content-type: '"application/json"'
+          body: |
+            {"certificate": source.certificate, "thumbprint": jwt.cnf["x5t#S256"]}
+    mcpAuthorization:
+      rules:
+      - 'mcp.tool.name == "read_data" && "mcp-read" in jwt.scp'
+      - 'mcp.tool.name == "write_data" && "mcp-write" in jwt.scp'
+  backends:
+  - mcp:
+      statefulMode: stateless
+      targets:
+      - name: data
+        openapi:
+          host: 127.0.0.1:8080
+          schema:
+            file: /showcase/openapi.yaml

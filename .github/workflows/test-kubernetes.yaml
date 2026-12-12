@@ -419,3 +419,16 @@ jobs:
           # Run tests against your deployed application in KinD
           # Replace this with your test command
           make test-kubernetes-athenz-envoy2authzproxy
+
+      - name: Run the Athenz ID-JAG and agentgateway showcase
+        run: |
+          image=$(kubectl -n athenz get deployment athenz-zts-server \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="athenz-zts-server")].image}')
+          version=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          minimum=1.12.53
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && \
+            [[ "$(printf '%s\n' "$minimum" "$version" | sort -V | head -n1)" != "$minimum" ]]; then
+            echo "The agentgateway showcase requires Athenz $minimum or newer. Deployed $version."
+            exit 0
+          fi
+          make deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway

@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: athenz
+
+resources:
+- gateway.yaml
+- keycloak.yaml
+
+configMapGenerator:
+- name: agentgateway-config
+  files:
+  - agentgateway.yaml
+  - openapi.yaml
+  - server.go
+- name: agentgateway-keycloak-realm
+  files:
+  - mcpdemo-realm.json
+- name: agentgateway-zts-oauth-provider
+  files:
+  - oauth-provider.json
+
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway-showcase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentgateway-showcase
+  template:
+    metadata:
+      labels:
+        app: agentgateway-showcase
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: gateway
+        image: cr.agentgateway.dev/agentgateway:v1.8.1
+        args: [-f, /showcase/agentgateway.yaml]
+        ports:
+        - name: mcp
+          containerPort: 8443
+        readinessProbe:
+          tcpSocket:
+            port: mcp
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+        - {name: tls, mountPath: /showcase-tls, readOnly: true}
+        - {name: ca, mountPath: /athenz-ca, readOnly: true}
+        - {name: jwks, mountPath: /showcase-jwks, readOnly: true}
+      - name: backend
+        image: golang:1.26-alpine
+        command: [go, run, /showcase/server.go]
+        readinessProbe:
+          exec:
+            command: [wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+      volumes:
+      - name: config
+        configMap:
+          name: agentgateway-config
+      - name: tls
+        secret:
+          secretName: agentgateway-showcase-tls
+      - name: ca
+        secret:
+          secretName: athenz-cacert
+      - name: jwks
+        configMap:
+          name: agentgateway-showcase-jwks
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway-showcase
+spec:
+  selector:
+    app: agentgateway-showcase
+  ports:
+  - name: mcp
+    port: 8443
+    targetPort: mcp

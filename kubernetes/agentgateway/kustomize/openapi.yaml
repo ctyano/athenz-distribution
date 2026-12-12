@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Athenz MCP showcase
+  version: 1.0.0
+paths:
+  /data:
+    get:
+      operationId: read_data
+      description: Read the current showcase value.
+      responses:
+        '200':
+          description: The current value.
+    put:
+      operationId: write_data
+      description: Replace the showcase value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: string
+              required: [value]
+      responses:
+        '200':
+          description: The updated value.

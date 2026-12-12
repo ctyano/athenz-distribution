@@ -1,0 +1,35 @@
+{
+  "realm": "mcpdemo",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "mcpdemo-agent",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "reader",
+      "email": "reader@example.test",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${MCP_DEMO_PASSWORD}"}]
+    },
+    {
+      "username": "writer",
+      "email": "writer@example.test",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Writer",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${MCP_DEMO_PASSWORD}"}]
+    }
+  ]
+}

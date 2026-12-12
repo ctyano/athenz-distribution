@@ -713,6 +713,13 @@ deploy-kubernetes-athenz-grpc-authorizer:
 test-kubernetes-athenz-grpc-authorizer:
 	@$(MAKE) -C kubernetes test-athenz-grpc-authorizer
 
+.PHONY: deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
+deploy-kubernetes-athenz-agentgateway:
+	@$(MAKE) -C kubernetes/agentgateway deploy
+
+test-kubernetes-athenz-agentgateway:
+	@$(MAKE) -C kubernetes/agentgateway test
+
 deploy-kubernetes-athenz-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes deploy-athenz-loadtest
 

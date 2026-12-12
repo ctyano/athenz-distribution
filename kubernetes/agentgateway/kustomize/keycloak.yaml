@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway-keycloak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentgateway-keycloak
+  template:
+    metadata:
+      labels:
+        app: agentgateway-keycloak
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: keycloak
+        image: quay.io/keycloak/keycloak:26.8.2
+        args:
+        - start-dev
+        - --import-realm
+        - --hostname=http://agentgateway-keycloak.athenz:8080
+        env:
+        - name: MCP_DEMO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: agentgateway-keycloak-user
+              key: password
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /realms/mcpdemo/.well-known/openid-configuration
+            port: http
+        volumeMounts:
+        - name: realm
+          mountPath: /opt/keycloak/data/import
+          readOnly: true
+      volumes:
+      - name: realm
+        configMap:
+          name: agentgateway-keycloak-realm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway-keycloak
+spec:
+  selector:
+    app: agentgateway-keycloak
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http

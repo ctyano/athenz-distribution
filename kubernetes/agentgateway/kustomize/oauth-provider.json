@@ -1,0 +1,7 @@
+[
+  {
+    "issuerUri": "http://agentgateway-keycloak.athenz:8080/realms/mcpdemo",
+    "jwksUri": "http://agentgateway-keycloak.athenz:8080/realms/mcpdemo/protocol/openid-connect/certs",
+    "providerClassName": "com.yahoo.athenz.auth.impl.EmailTokenExchangeIdentityProvider"
+  }
+]

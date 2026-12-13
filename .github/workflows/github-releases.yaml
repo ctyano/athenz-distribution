@@ -193,6 +193,9 @@ jobs:
             "https://api.github.com/repos/${{ env.TRACKING_GIT_REPO }}/releases" | \
             jq -r ".[] | select(.tag_name == \"$tag\") | \"# [\"+.name+\"](\"+.html_url+\")\n\nThis version is tested at: $job\"" | head -n 1)
 
+          body=$(printf '%s\n\n[License and source notices](https://github.com/%s/blob/%s/licenses/README.md)' \
+            "$body" "$GITHUB_REPOSITORY" "$tag")
+
           # Use jq to safely construct the JSON payload
           # This correctly escapes newlines and quotes in $body
           JSON_PAYLOAD=$(jq -n \

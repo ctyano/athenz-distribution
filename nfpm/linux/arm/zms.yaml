@@ -4,7 +4,7 @@ description: Package for Athenz ZMS
 maintainer: ctyano <ctyano@duck.com>
 vendor: ctyano
 homepage: https://ctyano.com
-license: Private
+license: Apache-2.0 AND GPL-3.0-only
 arch: arm7
 platform: linux
 version: ${SEMVER}
@@ -17,3 +17,7 @@ contents:
     dst: /usr/local/bin/docker-entrypoint.sh
   - src: athenz-zms-server_arm/opt/athenz/zms/*
     dst: /opt/athenz/zms/
+  - src: LICENSE
+    dst: /usr/share/doc/athenz-zms/LICENSE-GPL-3.0
+  - src: licenses/README.md
+    dst: /usr/share/doc/athenz-zms/README.licenses

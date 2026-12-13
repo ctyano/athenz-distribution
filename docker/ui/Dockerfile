@@ -53,7 +53,6 @@ LABEL org.opencontainers.image.created=$BUILD_DATE
 LABEL org.opencontainers.image.title="Athenz UI Server"
 LABEL org.opencontainers.image.authors="ctyano <ctyano@duck.com>"
 LABEL org.opencontainers.image.vendor="ctyano <ctyano@duck.com>"
-LABEL org.opencontainers.image.licenses="GPL-3.0 license"
 LABEL org.opencontainers.image.url="ghcr.io/ctyano/athenz-cli"
 LABEL org.opencontainers.image.documentation="https://www.athenz.io/"
 LABEL org.opencontainers.image.source="https://github.com/ctyano/athenz-distribution"
@@ -66,6 +65,10 @@ RUN set -eux \
     && apk --no-cache add ca-certificates unzip curl openssl git jq tzdata tree netcat-openbsd bash nodejs-current npm
 
 RUN cp /usr/share/zoneinfo/Japan /etc/localtime
+
+COPY LICENSE /usr/share/licenses/athenz-distribution/GPL-3.0-only.txt
+COPY licenses/README.md licenses/GPL-2.0-only.txt licenses/LGPL-3.0.txt /usr/share/licenses/athenz-distribution/
+COPY licenses/Apache-2.0.txt /usr/share/licenses/athenz/
 
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /sbin/tini /sbin/tini

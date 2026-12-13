@@ -18,12 +18,15 @@ LABEL org.opencontainers.image.created=$BUILD_DATE
 LABEL org.opencontainers.image.title="Athenz DB"
 LABEL org.opencontainers.image.authors="ctyano <ctyano@duck.com>"
 LABEL org.opencontainers.image.vendor="ctyano <ctyano@duck.com>"
-LABEL org.opencontainers.image.licenses="GPL-3.0 license"
 LABEL org.opencontainers.image.url="ghcr.io/ctyano/athenz-db"
 LABEL org.opencontainers.image.documentation="https://www.athenz.io/"
 LABEL org.opencontainers.image.source="https://github.com/AthenZ/athenz"
 
 WORKDIR /config/initdb.d
+
+COPY LICENSE /usr/share/licenses/athenz-distribution/GPL-3.0-only.txt
+COPY licenses/README.md licenses/GPL-2.0-only.txt /usr/share/licenses/athenz-distribution/
+COPY licenses/Apache-2.0.txt /usr/share/licenses/athenz/
 
 COPY ./docker/db/schema/zms_user.sql /config/initdb.d/zms_user.sql
 COPY ./docker/db/schema/zts_user.sql /config/initdb.d/zts_user.sql

@@ -2,7 +2,7 @@
 <!--
   /*
    * Copyright The Athenz Authors
-   * Modified by athenz-distribution to remove unneeded Athenz dependencies.
+   * Modified by ctyano <ctyano@duck.com> to remove unneeded Athenz dependencies.
    *
    * Licensed under the Apache License, Version 2.0 (the "License");
    * you may not use this file except in compliance with the License.

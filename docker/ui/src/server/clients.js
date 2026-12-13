@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/* Modified by athenz-distribution for its Web UI showcase. */
+/* Modified by ctyano <ctyano@duck.com> for the athenz-distribution Web UI showcase. */
 
 const https = require('https');
 const debug = require('debug')('AthenzUI:server:clients');

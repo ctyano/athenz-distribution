@@ -1,6 +1,8 @@
 # License and source notices
 
 Athenz is copyright The Athenz Authors and is distributed under Apache-2.0.
+The Web UI and version-specific syncer POM overlays identify modifications by
+`ctyano <ctyano@duck.com>`.
 The Athenz version is recorded in the package version or the OCI image
 metadata. The [Athenz repository](https://github.com/AthenZ/athenz) provides
 the source for each `v<version>` release. For source builds, use the repository

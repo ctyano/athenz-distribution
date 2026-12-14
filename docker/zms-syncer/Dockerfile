@@ -58,7 +58,6 @@ LABEL org.opencontainers.image.created=$BUILD_DATE
 LABEL org.opencontainers.image.title="Athenz ZMS AWS Domain Syncer"
 LABEL org.opencontainers.image.authors="ctyano <ctyano@duck.com>"
 LABEL org.opencontainers.image.vendor="ctyano <ctyano@duck.com>"
-LABEL org.opencontainers.image.licenses="GPL-3.0 license"
 LABEL org.opencontainers.image.url="ghcr.io/ctyano/athenz-zms-syncer"
 LABEL org.opencontainers.image.documentation="https://www.athenz.io/"
 LABEL org.opencontainers.image.source="https://github.com/ctyano/athenz-distribution"
@@ -76,6 +75,10 @@ RUN groupadd -g ${GID} athenz && \
 USER athenz
 
 WORKDIR /opt/athenz/zms-syncer
+
+COPY LICENSE /usr/share/licenses/athenz-distribution/GPL-3.0-only.txt
+COPY licenses/README.md /usr/share/licenses/athenz-distribution/
+COPY licenses/Apache-2.0.txt /usr/share/licenses/athenz/
 
 COPY --from=builder /opt/athenz/zms-syncer /opt/athenz/zms-syncer
 COPY ./docker/zms-syncer/conf/zms_syncer.conf.template /opt/athenz/zms-syncer/conf-template/zms_syncer.conf.template

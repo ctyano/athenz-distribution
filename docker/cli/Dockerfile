@@ -54,7 +54,14 @@ RUN set -eux; \
         for package in ${packages}; do go install "github.com/AthenZ/athenz/${package}@v${VERSION}"; done; \
     fi
 
-RUN go install github.com/smallstep/cli/cmd/step@latest
+RUN set -eux; \
+    step_module=github.com/smallstep/cli; \
+    step_version="$(go list -m -f '{{.Version}}' "${step_module}@latest")"; \
+    go install "${step_module}/cmd/step@${step_version}"; \
+    step_source="$(go list -m -f '{{.Dir}}' "${step_module}@${step_version}")"; \
+    mkdir -p /licenses/step; \
+    cp "${step_source}/LICENSE" /licenses/step/; \
+    if [ -f "${step_source}/NOTICE" ]; then cp "${step_source}/NOTICE" /licenses/step/; fi
 
 RUN apk del build-dependencies
 
@@ -79,12 +86,15 @@ LABEL org.opencontainers.image.created=$BUILD_DATE
 LABEL org.opencontainers.image.title="Athenz CLI"
 LABEL org.opencontainers.image.authors="ctyano <ctyano@duck.com>"
 LABEL org.opencontainers.image.vendor="ctyano <ctyano@duck.com>"
-LABEL org.opencontainers.image.licenses="GPL-3.0 license"
 LABEL org.opencontainers.image.url="ghcr.io/ctyano/athenz-cli"
 LABEL org.opencontainers.image.documentation="https://www.athenz.io/"
 LABEL org.opencontainers.image.source="https://github.com/ctyano/athenz-distribution"
 
 ENV APP_NAME='athenz'
+
+COPY LICENSE /usr/share/licenses/athenz-distribution/GPL-3.0-only.txt
+COPY licenses/README.md licenses/GPL-2.0-only.txt /usr/share/licenses/athenz-distribution/
+COPY licenses/Apache-2.0.txt /usr/share/licenses/athenz/
 
 COPY --from=builder /sbin/tini /sbin/tini
 
@@ -103,6 +113,7 @@ COPY --from=builder /go/bin/zts-svccert /usr/bin/zts-svccert
 COPY --from=athenz-user-cert /usr/bin/athenzusercert /usr/bin/athenzusercert
 
 COPY --from=builder /go/bin/step /usr/bin/step
+COPY --from=builder /licenses/step/ /usr/share/licenses/step/
 
 RUN set -eux \
     && apk --no-cache add curl openssl tzdata tree netcat-openbsd jq yq dasel

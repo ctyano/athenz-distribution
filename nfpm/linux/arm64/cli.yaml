@@ -4,7 +4,7 @@ description: Package for Athenz CLI
 maintainer: ctyano <ctyano@duck.com>
 vendor: ctyano
 homepage: https://ctyano.com
-license: Private
+license: Apache-2.0
 arch: arm64
 platform: linux
 version: ${SEMVER}
@@ -37,3 +37,7 @@ contents:
     dst: /usr/local/bin/zts-usercert
   - src: athenz-cli_arm64/usr/bin/zts-svccert
     dst: /usr/local/bin/zts-svccert
+  - src: licenses/Apache-2.0.txt
+    dst: /usr/share/doc/athenz-cli/LICENSE-Apache-2.0
+  - src: licenses/README.md
+    dst: /usr/share/doc/athenz-cli/README.licenses

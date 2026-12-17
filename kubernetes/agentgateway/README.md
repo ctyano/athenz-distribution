@@ -45,12 +45,15 @@ Rerun the deploy target after ZTS restarts or its signing key changes to pick
 up the current JWKS. The [ZTS token exchange requirements](https://github.com/AthenZ/athenz/blob/v1.12.53/docs/zts_token_exchange_requirements.md)
 describe the role and client checks used here.
 
-The test runs in the Athenz CLI Pod and uses the following ZMS roles.
+The test runs in the Athenz CLI Pod. It registers the email validator for
+the `mcpdemo` domain and waits for ZMS to refresh its validators, which can
+take up to a minute. The demo addresses use the `athenz.io` domain allowed
+by the default ZMS configuration.
 
-| Keycloak user | Athenz roles | MCP tools |
-| --- | --- | --- |
-| `reader` | `mcp-read` | `read_data` |
-| `writer` | `mcp-read`, `mcp-write` | `read_data`, `write_data` |
+| Keycloak user | ZMS external member | Athenz roles | MCP tools |
+| --- | --- | --- | --- |
+| `reader` | `mcpdemo:ext.reader@athenz.io` | `mcp-read` | `read_data` |
+| `writer` | `mcpdemo:ext.writer@athenz.io` | `mcp-read`, `mcp-write` | `read_data`, `write_data` |
 
 Both users request both roles. ZTS issues only the roles each user holds. The
 test verifies that the reader cannot discover or call `write_data`, the writer

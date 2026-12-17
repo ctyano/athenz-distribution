@@ -15,7 +15,7 @@
   "users": [
     {
       "username": "reader",
-      "email": "reader@example.test",
+      "email": "reader@athenz.io",
       "emailVerified": true,
       "firstName": "Demo",
       "lastName": "Reader",
@@ -24,7 +24,7 @@
     },
     {
       "username": "writer",
-      "email": "writer@example.test",
+      "email": "writer@athenz.io",
       "emailVerified": true,
       "firstName": "Demo",
       "lastName": "Writer",

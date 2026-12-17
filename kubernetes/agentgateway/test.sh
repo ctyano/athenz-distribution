@@ -67,10 +67,11 @@ done
 
 mint() {
     user=$1
+    # curl --data-urlencode reads the entire file, including any trailing newline.
     curl -fsS --max-time 15 -d grant_type=password -d "client_id=$client_id" \
         -d "username=$user" --data-urlencode "password=$demo_password" \
         --data-urlencode 'scope=openid email' "$keycloak/protocol/openid-connect/token" \
-        | jq -er '.id_token' > "$scratch/id-token"
+        | jq -ej '.id_token' > "$scratch/id-token"
 
     curl -fsS --max-time 15 --cert "$agent_cert" --key "$agent_key" "$zts/oauth2/token" \
         -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
@@ -78,7 +79,7 @@ mint() {
         -d subject_token_type=urn:ietf:params:oauth:token-type:id_token \
         --data-urlencode "subject_token@$scratch/id-token" --data-urlencode "audience=$zts" \
         --data-urlencode "scope=$domain:role.mcp-read $domain:role.mcp-write" \
-        | jq -er 'select(.issued_token_type == "urn:ietf:params:oauth:token-type:id-jag") | .access_token' > "$scratch/id-jag"
+        | jq -ej 'select(.issued_token_type == "urn:ietf:params:oauth:token-type:id-jag") | .access_token' > "$scratch/id-jag"
 
     curl -fsS --max-time 15 --cert "$agent_cert" --key "$agent_key" "$zts/oauth2/token" \
         -d grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \

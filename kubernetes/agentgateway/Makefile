@@ -6,6 +6,7 @@ deploy:
 	sh deploy.sh
 
 test:
-	@{ kubectl -n athenz get secret agentgateway-keycloak-user -o jsonpath='{.data.password}' | base64 -d; \
-		printf '\n'; cat test.sh; } | \
-		kubectl -n athenz exec -i deployment/athenz-cli -- sh -s
+	@script=$$(cat test.sh) && test -n "$$script" || exit 1; \
+	kubectl -n athenz get secret agentgateway-keycloak-user \
+		-o go-template='{{.data.password | base64decode}}{{"\n"}}' | \
+		kubectl -n athenz exec -i deployment/athenz-cli -- sh -c "$$script"

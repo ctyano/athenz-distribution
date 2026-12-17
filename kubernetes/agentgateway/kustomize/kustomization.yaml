@@ -10,8 +10,8 @@ configMapGenerator:
 - name: agentgateway-config
   files:
   - agentgateway.yaml
-  - openapi.yaml
-  - server.go
+  - binding.rego
+  - page.cjs
 - name: agentgateway-keycloak-realm
   files:
   - mcpdemo-realm.json

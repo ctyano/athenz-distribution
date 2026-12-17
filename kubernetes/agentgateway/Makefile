@@ -22,6 +22,9 @@ deploy:
 	  test -s "$$scratch/password"; \
 	  kubectl -n athenz create secret generic agentgateway-keycloak-user --from-file="password=$$scratch/password"; \
 	fi; \
+	openssl rand -hex 32 > "$$scratch/session-key"; \
+	kubectl -n athenz create secret generic agentgateway-session --from-file="key=$$scratch/session-key" --dry-run=client -o yaml | \
+	  kubectl -n athenz apply --server-side -f -; \
 	printf '%s\n' 'subjectAltName=DNS:agentgateway-showcase.athenz' 'extendedKeyUsage=serverAuth' > "$$scratch/openssl.ext"; \
 	openssl req -new -newkey rsa:2048 -nodes -subj /CN=agentgateway-showcase.athenz \
 	  -keyout "$$scratch/tls.key" -out "$$scratch/tls.csr" 2>/dev/null; \
@@ -158,72 +161,84 @@ MCP-Protocol-Version: 2025-06-18
 HEADERS
 printf 'Authorization: Bearer %s\n' "$$(cat "$$scratch/id-jag")" > "$$scratch/id-jag.header"
 
-list='{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
-read='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_data","arguments":{}}}'
-write_value=updated-$$key_id
-write=$$(jq -nc --arg value "$$write_value" \
-    '{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"write_data",arguments:{body:{value:$$value}}}}')
+initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"athenz-demo","version":"1.0"}}}'
+initialized='{"jsonrpc":"2.0","method":"notifications/initialized"}'
+list='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+snapshot='{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"browser_snapshot","arguments":{}}}'
+click='{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"browser_click","arguments":{"target":"#approve"}}}'
 
 status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -d "$$list" -o /dev/null -w '%{http_code}' "$$mcp")
+    -H "@$$scratch/mcp.headers" -d "$$initialize" -o /dev/null -w '%{http_code}' "$$mcp")
 test "$$status" = 401
 echo 'PASS missing access token is rejected'
 
 status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/id-jag.header" -d "$$list" \
+    -H "@$$scratch/mcp.headers" -H "@$$scratch/id-jag.header" -d "$$initialize" \
     -o /dev/null -w '%{http_code}' "$$mcp")
 test "$$status" = 401
 echo 'PASS an ID-JAG cannot be used as an MCP access token'
 
 status=$$(curl -sS --max-time 15 --cert $(ADMIN_CERT) --key $(ADMIN_KEY) \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$list" \
+    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$initialize" \
     -o /dev/null -w '%{http_code}' "$$mcp")
 test "$$status" = 403
 echo 'PASS the same token is rejected with a different trusted certificate'
 
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$list" \
-    -o "$$scratch/reader-list.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 200
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$read" \
-    -o "$$scratch/reader-before.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 200
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$write" \
-    -o "$$scratch/reader-write.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 400
+# Each user negotiates a separate MCP session and gets a fresh browser page.
+for user in writer reader; do
+    echo "Initializing the Playwright MCP session for $$user"
+    curl -fsS --max-time 30 --cert "$$agent_cert" --key "$$agent_key" \
+        -H "@$$scratch/mcp.headers" -H "@$$scratch/$$user.header" -d "$$initialize" \
+        -D "$$scratch/headers" -o /dev/null "$$mcp"
+    awk 'tolower($$1) == "mcp-session-id:" {sub(/\r$$/, ""); print}' "$$scratch/headers" > "$$scratch/session"
+    test -s "$$scratch/session"
+    cat "$$scratch/mcp.headers" "$$scratch/$$user.header" "$$scratch/session" > "$$scratch/request.headers"
+    curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
+        -H "@$$scratch/request.headers" -d "$$initialized" -o /dev/null "$$mcp"
 
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/writer.header" -d "$$list" \
-    -o "$$scratch/writer-list.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 200
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/writer.header" -d "$$write" \
-    -o "$$scratch/writer-write.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 200
-status=$$(curl -sS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-    -H "@$$scratch/mcp.headers" -H "@$$scratch/reader.header" -d "$$read" \
-    -o "$$scratch/reader-after.response" -w '%{http_code}' "$$mcp")
-test "$$status" = 200
+    for step in list before click after; do
+        case "$$step" in
+            list) body=$$list ;;
+            before) body=$$snapshot ;;
+            click) body=$$click ;;
+            after) body=$$(printf '%s' "$$snapshot" | jq -c '.id = 5') ;;
+        esac
+        status=$$(curl -sS --max-time 30 --cert "$$agent_cert" --key "$$agent_key" \
+            -H "@$$scratch/request.headers" -d "$$body" \
+            -o "$$scratch/response" -w '%{http_code}' "$$mcp")
+        echo "$$user $$step returned HTTP $$status"
 
-# Streamable HTTP may return JSON directly or wrap it in a single SSE data event.
-for response in "$$scratch"/*.response; do
-    sed -n '/^data: /s/^data: //p' "$$response" > "$$response.json"
-    if [ ! -s "$$response.json" ]; then
-        cp "$$response" "$$response.json"
-    fi
-    test -s "$$response.json"
+        # Streamable HTTP returns JSON directly or in an SSE data event.
+        sed -n '/^data: /s/^data: //p' "$$scratch/response" > "$$scratch/result"
+        if [ ! -s "$$scratch/result" ]; then
+            cp "$$scratch/response" "$$scratch/result"
+        fi
+        if [ "$$user" = reader ] && [ "$$step" = click ]; then
+            test "$$status" = 400
+            jq -e '.error != null' "$$scratch/result" >/dev/null
+            continue
+        fi
+        test "$$status" = 200
+        jq -e '.result != null and .result.isError != true' "$$scratch/result" >/dev/null
+        case "$$step" in
+            list)
+                jq -e --arg user "$$user" '[.result.tools[].name] | sort ==
+                    (if $$user == "reader" then ["browser_snapshot"] else ["browser_click", "browser_snapshot"] end)' \
+                    "$$scratch/result" >/dev/null ;;
+            before|after)
+                checked=false
+                if [ "$$user" = writer ] && [ "$$step" = after ]; then
+                    checked=true
+                fi
+                jq -e --argjson checked "$$checked" 'any(.result.content[]; .type == "text" and
+                    (.text | contains("checkbox \"Approve request\"")) and
+                    ((.text | contains("[checked]")) == $$checked))' "$$scratch/result" >/dev/null ;;
+        esac
+    done
+    curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
+        -X DELETE -H "@$$scratch/request.headers" -o /dev/null "$$mcp"
+    echo "PASS $$user tool discovery, click authorization and checkbox state"
 done
-jq -e '[.result.tools[].name] == ["read_data"]' "$$scratch/reader-list.response.json" >/dev/null
-jq -e --arg value "$$write_value" '.result.structuredContent.value != $$value' "$$scratch/reader-before.response.json" >/dev/null
-jq -e '.error != null' "$$scratch/reader-write.response.json" >/dev/null
-echo 'PASS the reader can discover and call read_data, and a direct write_data call is denied'
-
-jq -e '[.result.tools[].name] | sort == ["read_data", "write_data"]' "$$scratch/writer-list.response.json" >/dev/null
-jq -e --arg value "$$write_value" '.result.structuredContent.value == $$value' "$$scratch/writer-write.response.json" >/dev/null
-jq -e --arg value "$$write_value" '.result.structuredContent.value == $$value' "$$scratch/reader-after.response.json" >/dev/null
-echo 'PASS the writer can update the value and the reader sees the update'
 endef
 export AGENTGATEWAY_TEST
 

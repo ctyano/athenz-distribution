@@ -17,6 +17,12 @@ spec:
       - name: gateway
         image: cr.agentgateway.dev/agentgateway:v1.8.1
         args: [-f, /showcase/agentgateway.yaml]
+        env:
+        - name: SESSION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: agentgateway-session
+              key: key
         ports:
         - name: mcp
           containerPort: 8443
@@ -28,12 +34,37 @@ spec:
         - {name: tls, mountPath: /showcase-tls, readOnly: true}
         - {name: ca, mountPath: /athenz-ca, readOnly: true}
         - {name: jwks, mountPath: /showcase-jwks, readOnly: true}
-      - name: backend
-        image: golang:1.26-alpine
-        command: [go, run, /showcase/server.go]
+      - name: opa
+        image: docker.io/openpolicyagent/opa:latest-envoy-static
+        imagePullPolicy: IfNotPresent
+        args:
+        - run
+        - --server
+        - --addr=127.0.0.1:8181
+        - --diagnostic-addr=0.0.0.0:8282
+        - --disable-telemetry
+        - /showcase/binding.rego
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8282
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+      - name: playwright
+        # Playwright MCP 0.0.76 uses the target argument for browser_click.
+        image: docker.io/mcp/playwright@sha256:8771dc4666e7c11440bfc6a0c6b00480e9a15b8891b45f29a52d7d995f8d1492
+        args:
+        - --host=127.0.0.1
+        - --port=8931
+        - --allowed-hosts=127.0.0.1:8931
+        - --isolated
+        - --init-page=/showcase/page.cjs
+        - --codegen=none
         readinessProbe:
           exec:
-            command: [wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
+            # A GET without a session ID returns 400 once the MCP endpoint is ready.
+            command: [node, -e, "fetch('http://127.0.0.1:8931/mcp').then(r => process.exit(r.status === 400 ? 0 : 1))"]
+          timeoutSeconds: 5
         volumeMounts:
         - {name: config, mountPath: /showcase, readOnly: true}
       volumes:

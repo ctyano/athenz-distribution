@@ -99,8 +99,8 @@ requests to `/server`, follow the
 ## MCP tool authorization with agentgateway
 
 The [agentgateway showcase](../kubernetes/agentgateway/README.md) uses ZTS
-to issue and redeem ID-JAGs and shows how the gateway enforces Athenz roles
-on MCP tool discovery and invocation.
+to issue and redeem ID-JAGs. Athenz roles determine who can inspect a page
+and who can click a checkbox through Playwright MCP.
 
 ## How to try load testing
 

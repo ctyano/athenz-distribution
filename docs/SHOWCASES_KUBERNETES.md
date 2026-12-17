@@ -96,6 +96,14 @@ To run only the gRPC authorization checks or to see how the client forwards
 requests to `/server`, follow the
 [gRPC authorizer showcase](../kubernetes/athenz-grpc-authorizer/README.md).
 
+## MCP tool authorization with agentgateway
+
+The [agentgateway showcase](../kubernetes/agentgateway/README.md) uses ZTS
+to issue and redeem ID-JAGs. It shares the [Keycloak](../kubernetes/keycloak/)
+Pod with `athenz-oauth2` and can deploy Keycloak independently with the default
+local CA. Athenz roles determine who can inspect a page and who can click a
+checkbox through Playwright MCP.
+
 ## How to try load testing
 
 After deploying the standard workloads, run these commands from the

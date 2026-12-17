@@ -74,6 +74,10 @@ ifeq ($(QUAYIO_REGISTRY),)
 QUAYIO_REGISTRY=quay.io
 endif
 
+ifeq ($(AGENTGATEWAY_REGISTRY),)
+AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+endif
+
 ifeq ($(DOCKER_REGISTRY_OWNER),)
 DOCKER_REGISTRY_OWNER=ctyano
 endif
@@ -94,7 +98,7 @@ ifeq ($(ATHENZ_IMAGE_TAG),)
 ATHENZ_IMAGE_TAG=latest
 endif
 
-export DOCKERIO_REGISTRY GHCR_REGISTRY QUAYIO_REGISTRY
+export DOCKERIO_REGISTRY GHCR_REGISTRY QUAYIO_REGISTRY AGENTGATEWAY_REGISTRY
 export DOCKER_REGISTRY DOCKER_REGISTRY_EXTERNAL ATHENZ_IMAGE_TAG
 
 ifeq ($(DOCKER_CACHE),)
@@ -540,6 +544,8 @@ load-docker-images-external:
 	docker pull $(DOCKERIO_REGISTRY)/hashicorp/vault:latest
 	docker pull $(DOCKERIO_REGISTRY)/ghostunnel/ghostunnel:latest
 	docker pull $(DOCKERIO_REGISTRY)/cfssl/cfssl:latest
+	docker pull $(AGENTGATEWAY_REGISTRY)/agentgateway:latest
+	docker pull $(DOCKERIO_REGISTRY)/mcp/playwright:latest
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static
 	docker pull $(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static
@@ -712,6 +718,13 @@ deploy-kubernetes-athenz-grpc-authorizer:
 
 test-kubernetes-athenz-grpc-authorizer:
 	@$(MAKE) -C kubernetes test-athenz-grpc-authorizer
+
+.PHONY: deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
+deploy-kubernetes-athenz-agentgateway:
+	@$(MAKE) -C kubernetes/agentgateway deploy
+
+test-kubernetes-athenz-agentgateway:
+	@$(MAKE) -C kubernetes/agentgateway test
 
 deploy-kubernetes-athenz-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes deploy-athenz-loadtest

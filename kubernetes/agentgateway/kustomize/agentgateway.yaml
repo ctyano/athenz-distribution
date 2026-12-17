@@ -1,0 +1,54 @@
+config:
+  storage:
+    mode: readOnly
+gateways:
+  mcp:
+    port: 8443
+    protocol: HTTPS
+    tls:
+      cert: /showcase-tls/tls.crt
+      key: /showcase-tls/tls.key
+      root: /athenz-ca/ca.cert.pem
+routes:
+- gateways: [mcp]
+  matches:
+  - path: {exact: /mcp}
+  policies:
+    # Playwright checks the Host header against its loopback listener.
+    urlRewrite:
+      authority:
+        full: 127.0.0.1:8931
+    jwtAuth:
+      mode: strict
+      issuer: https://athenz-zts-server.athenz:4443/zts/v1
+      audiences: [mcpdemo]
+      jwks:
+        file: /showcase-jwks/keys.json
+    extAuthz:
+      host: 127.0.0.1:8181
+      includeRequestHeaders: [content-type]
+      protocol:
+        http:
+          path: '"/v1/data/mcp/binding/allow"'
+          addRequestHeaders:
+            :method: '"POST"'
+            content-type: '"application/json"'
+          body: |
+            {"input": {"certificate": source.certificate, "thumbprint": jwt.cnf["x5t#S256"]}}
+          metadata:
+            bound: json(response.body).result
+    # OPA returns HTTP 200 for both allow and deny decisions.
+    authorization:
+      rules:
+      - require: 'extauthz.bound == true'
+    mcpAuthorization:
+      rules:
+      - 'mcp.tool.name == "browser_snapshot" && "mcp-read" in jwt.scp'
+      - 'mcp.tool.name == "browser_click" && "mcp-write" in jwt.scp'
+  backends:
+  - mcp:
+      statefulMode: stateful
+      targets:
+      - name: playwright
+        mcp:
+          host: http://127.0.0.1:8931/mcp

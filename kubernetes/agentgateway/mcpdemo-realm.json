@@ -1,0 +1,33 @@
+{
+  "realm": "mcpdemo",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "mcpdemo-agent",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "reader",
+      "email": "reader@athenz.io",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "enabled": true
+    },
+    {
+      "username": "writer",
+      "email": "writer@athenz.io",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Writer",
+      "enabled": true
+    }
+  ]
+}

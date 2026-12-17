@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway-showcase
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentgateway-showcase
+  template:
+    metadata:
+      labels:
+        app: agentgateway-showcase
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: gateway
+        image: cr.agentgateway.dev/agentgateway:latest
+        imagePullPolicy: IfNotPresent
+        args: [-f, /showcase/agentgateway.yaml]
+        env:
+        - name: SESSION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: agentgateway-session
+              key: key
+        ports:
+        - name: mcp
+          containerPort: 8443
+        readinessProbe:
+          tcpSocket:
+            port: mcp
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+        - {name: tls, mountPath: /showcase-tls, readOnly: true}
+        - {name: ca, mountPath: /athenz-ca, readOnly: true}
+        - {name: jwks, mountPath: /showcase-jwks, readOnly: true}
+      - name: opa
+        image: docker.io/openpolicyagent/opa:latest-envoy-static
+        imagePullPolicy: IfNotPresent
+        args:
+        - run
+        - --server
+        - --addr=127.0.0.1:8181
+        - --diagnostic-addr=0.0.0.0:8282
+        - --disable-telemetry
+        - /showcase/binding.rego
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8282
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+      - name: playwright
+        image: docker.io/mcp/playwright:latest
+        imagePullPolicy: IfNotPresent
+        args:
+        - --host=127.0.0.1
+        - --port=8931
+        - --allowed-hosts=127.0.0.1:8931
+        - --isolated
+        - --init-page=/showcase/page.cjs
+        - --codegen=none
+        readinessProbe:
+          exec:
+            # A GET without a session ID returns 400 once the MCP endpoint is ready.
+            command: [node, -e, "fetch('http://127.0.0.1:8931/mcp').then(r => process.exit(r.status === 400 ? 0 : 1))"]
+          timeoutSeconds: 5
+        volumeMounts:
+        - {name: config, mountPath: /showcase, readOnly: true}
+      volumes:
+      - name: config
+        configMap:
+          name: agentgateway-config
+      - name: tls
+        secret:
+          secretName: agentgateway-showcase-tls
+      - name: ca
+        secret:
+          secretName: athenz-cacert
+      - name: jwks
+        configMap:
+          name: agentgateway-showcase-jwks
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway-showcase
+spec:
+  selector:
+    app: agentgateway-showcase
+  ports:
+  - name: mcp
+    port: 8443
+    targetPort: mcp

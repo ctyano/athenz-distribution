@@ -19,8 +19,7 @@
       "emailVerified": true,
       "firstName": "Demo",
       "lastName": "Reader",
-      "enabled": true,
-      "credentials": [{"type": "password", "value": "${MCP_DEMO_PASSWORD}"}]
+      "enabled": true
     },
     {
       "username": "writer",
@@ -28,8 +27,7 @@
       "emailVerified": true,
       "firstName": "Demo",
       "lastName": "Writer",
-      "enabled": true,
-      "credentials": [{"type": "password", "value": "${MCP_DEMO_PASSWORD}"}]
+      "enabled": true
     }
   ]
 }

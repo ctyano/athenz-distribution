@@ -4,7 +4,6 @@ namespace: athenz
 
 resources:
 - gateway.yaml
-- keycloak.yaml
 
 configMapGenerator:
 - name: agentgateway-config
@@ -12,9 +11,6 @@ configMapGenerator:
   - agentgateway.yaml
   - binding.rego
   - page.cjs
-- name: agentgateway-keycloak-realm
-  files:
-  - mcpdemo-realm.json
 - name: agentgateway-zts-oauth-provider
   files:
   - oauth-provider.json

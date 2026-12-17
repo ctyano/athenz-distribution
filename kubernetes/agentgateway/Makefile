@@ -1,27 +1,53 @@
 SHELL := /bin/bash
+.DEFAULT_GOAL := deploy
 
 CLI_EXEC := kubectl -n athenz exec deployment/athenz-cli -c athenz-cli
 ZMS_URL := https://athenz-zms-server.athenz:4443/zms/v1
 ZTS_URL := https://athenz-zts-server.athenz:4443/zts/v1
+KEYCLOAK_ISSUER := http://keycloakx-http.keycloak/realms/mcpdemo
 ADMIN_CERT := /var/run/athenz/athenz_admin.cert.pem
 ADMIN_KEY := /var/run/athenz/athenz_admin.private.pem
 CA_CERT := /etc/ssl/certs/ca-certificates.crt
 ZMS_ARGS := -z $(ZMS_URL) -cert $(ADMIN_CERT) -key $(ADMIN_KEY) -c $(CA_CERT) -d mcpdemo
 
-.PHONY: deploy register test
+.PHONY: setup-keycloak deploy register test
 
-deploy:
+setup-keycloak:
 	kubectl -n athenz rollout status deployment/athenz-cli --timeout=120s
+	@set -eu; \
+	keycloak=$$(kubectl -n keycloak get statefulset keycloakx --ignore-not-found -o name); \
+	if [ -z "$$keycloak" ]; then \
+	  $(MAKE) -C ../keycloak deploy-keycloak; \
+	fi
+	kubectl -n keycloak rollout status statefulset/keycloakx --timeout=240s
+	# Add only the demo realm. Leave the shared Keycloak Pod and the athenz realm intact.
+	@set -euo pipefail; \
+	status=$$($(CLI_EXEC) -- curl -sS --retry 5 --retry-all-errors --retry-delay 2 --max-time 15 -o /dev/null -w '%{http_code}' \
+	  $(KEYCLOAK_ISSUER)/.well-known/openid-configuration); \
+	case "$$status" in \
+	  200) kubectl -n athenz get secret agentgateway-mcp-user -o name ;; \
+	  404) \
+	    umask 077; \
+	    password=$$(mktemp); \
+	    trap 'rm -f "$$password"' EXIT; \
+	    openssl rand -hex 24 | tr -d '\n' > "$$password"; \
+	    test -s "$$password"; \
+	    kubectl -n athenz create secret generic agentgateway-mcp-user --from-file="password=$$password" --dry-run=client -o yaml | \
+	      kubectl -n athenz apply --server-side -f -; \
+	    jq --rawfile password "$$password" '.users[].credentials = [{type:"password", value:$$password}]' mcpdemo-realm.json | \
+	      kubectl -n keycloak exec -i statefulset/keycloakx -c keycloak -- sh -ec '\
+	        export KC_CLI_PASSWORD="$$KC_BOOTSTRAP_ADMIN_PASSWORD"; \
+	        exec /opt/keycloak/bin/kcadm.sh create realms --no-config --server http://127.0.0.1:8080 \
+	          --realm master --user "$$KC_BOOTSTRAP_ADMIN_USERNAME" -f -' ;; \
+	  *) printf 'Keycloak realm lookup failed with HTTP %s\n' "$$status" >&2; exit 1 ;; \
+	esac
+
+deploy: setup-keycloak
 	kubectl -n athenz rollout status deployment/athenz-zts-server --timeout=120s
 	@set -euo pipefail; \
 	umask 077; \
 	scratch=$$(mktemp -d); \
 	trap 'rm -f "$$scratch"/*; rmdir "$$scratch"' EXIT; \
-	if [ -z "$$(kubectl -n athenz get secret agentgateway-keycloak-user --ignore-not-found -o name)" ]; then \
-	  openssl rand -hex 24 | tr -d '\n' > "$$scratch/password"; \
-	  test -s "$$scratch/password"; \
-	  kubectl -n athenz create secret generic agentgateway-keycloak-user --from-file="password=$$scratch/password"; \
-	fi; \
 	openssl rand -hex 32 > "$$scratch/session-key"; \
 	kubectl -n athenz create secret generic agentgateway-session --from-file="key=$$scratch/session-key" --dry-run=client -o yaml | \
 	  kubectl -n athenz apply --server-side -f -; \
@@ -35,7 +61,6 @@ deploy:
 	  --cert="$$scratch/tls.crt" --key="$$scratch/tls.key" --dry-run=client -o yaml | \
 	  kubectl -n athenz apply --server-side -f -
 	kubectl -n athenz apply -k kustomize
-	kubectl -n athenz rollout status deployment/agentgateway-keycloak --timeout=240s
 	kubectl -n athenz patch deployment athenz-zts-server --type=strategic --patch-file zts-patch.yaml
 	kubectl -n athenz rollout status deployment/athenz-zts-server --timeout=240s
 	# The ZTS rollout can change the signing key ID. Fetch the public JWKS afterwards.
@@ -92,7 +117,7 @@ scratch=$$(mktemp -d /dev/shm/mcpdemo.XXXXXX)
 trap 'rm -f "$$scratch"/*; rmdir "$$scratch"' EXIT
 
 zts=$(ZTS_URL)
-keycloak=http://agentgateway-keycloak.athenz:8080/realms/mcpdemo
+keycloak=$(KEYCLOAK_ISSUER)
 mcp=https://agentgateway-showcase.athenz:8443/mcp
 agent_cert=$$scratch/agent.cert.pem
 agent_key=$$scratch/agent.key.pem
@@ -244,6 +269,6 @@ export AGENTGATEWAY_TEST
 
 test: register
 	@set -euo pipefail; \
-	kubectl -n athenz get secret agentgateway-keycloak-user \
+	kubectl -n athenz get secret agentgateway-mcp-user \
 	  -o go-template='{{.data.password | base64decode}}{{"\n"}}' | \
 	  $(CLI_EXEC) -i -- sh -c "$$AGENTGATEWAY_TEST"

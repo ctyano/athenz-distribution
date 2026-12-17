@@ -25,7 +25,7 @@ with the certificate from the incoming TLS connection.
 ## Run the showcase
 
 Use a disposable kind cluster with the default local CA. Run these commands
-from the repository root with Docker, kind, kubectl, Make, OpenSSL, and jq
+from the repository root with Docker, kind, kubectl, GNU Make, Bash, OpenSSL, and jq
 available.
 
 ```sh

@@ -1,6 +1,13 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := deploy
 
+ifeq ($(DOCKERIO_REGISTRY),)
+DOCKERIO_REGISTRY=docker.io
+endif
+ifeq ($(AGENTGATEWAY_REGISTRY),)
+AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+endif
+
 CLI_EXEC := kubectl -n athenz exec deployment/athenz-cli -c athenz-cli
 ZMS_URL := https://athenz-zms-server.athenz:4443/zms/v1
 ZTS_URL := https://athenz-zts-server.athenz:4443/zts/v1
@@ -60,7 +67,17 @@ deploy: setup-keycloak
 	kubectl -n athenz create secret tls agentgateway-showcase-tls \
 	  --cert="$$scratch/tls.crt" --key="$$scratch/tls.key" --dry-run=client -o yaml | \
 	  kubectl -n athenz apply --server-side -f -
-	kubectl -n athenz apply -k kustomize
+	# Apply registry overrides without changing the checked-in Kustomization.
+	@set -eu; \
+	config=$$(mktemp -d); \
+	trap 'rm -f "$$config"/*; rmdir "$$config"' EXIT; \
+	cp kustomize/* "$$config/"; \
+	cd "$$config"; \
+	kustomize edit set image \
+	  cr.agentgateway.dev/agentgateway=$(AGENTGATEWAY_REGISTRY)/agentgateway \
+	  docker.io/mcp/playwright=$(DOCKERIO_REGISTRY)/mcp/playwright \
+	  docker.io/openpolicyagent/opa=$(DOCKERIO_REGISTRY)/openpolicyagent/opa; \
+	kubectl -n athenz apply -k .
 	kubectl -n athenz patch deployment athenz-zts-server --type=strategic --patch-file zts-patch.yaml
 	kubectl -n athenz rollout status deployment/athenz-zts-server --timeout=240s
 	# The ZTS rollout can change the signing key ID. Fetch the public JWKS afterwards.

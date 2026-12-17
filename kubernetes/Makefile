@@ -13,6 +13,9 @@ endif
 ifeq ($(QUAYIO_REGISTRY),)
 QUAYIO_REGISTRY=quay.io
 endif
+ifeq ($(AGENTGATEWAY_REGISTRY),)
+AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+endif
 ifeq ($(DOCKER_REGISTRY),)
 DOCKER_REGISTRY=$(GHCR_REGISTRY)/ctyano/
 endif
@@ -22,7 +25,7 @@ endif
 ifeq ($(ATHENZ_IMAGE_TAG),)
 ATHENZ_IMAGE_TAG=latest
 endif
-export DOCKERIO_REGISTRY GHCR_REGISTRY QUAYIO_REGISTRY
+export DOCKERIO_REGISTRY GHCR_REGISTRY QUAYIO_REGISTRY AGENTGATEWAY_REGISTRY
 export DOCKER_REGISTRY DOCKER_REGISTRY_EXTERNAL ATHENZ_IMAGE_TAG
 
 # Follow the selected kind context; allow an explicit KIND_CLUSTER_NAME override.
@@ -270,6 +273,8 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/ealen/echo-server:latest \
 		$(DOCKERIO_REGISTRY)/envoyproxy/envoy:v1.34-latest \
 		$(DOCKERIO_REGISTRY)/cfssl/cfssl:latest \
+		$(AGENTGATEWAY_REGISTRY)/agentgateway:latest \
+		$(DOCKERIO_REGISTRY)/mcp/playwright:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/kube-mgmt:latest \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:latest-envoy-static \
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \

@@ -43,6 +43,14 @@ make load-docker-images load-kubernetes-images deploy-kubernetes-athenz \
 make deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
 ```
 
+`load-docker-images` pulls `cr.agentgateway.dev/agentgateway:latest`,
+`docker.io/mcp/playwright:latest`, and the shared OPA image.
+`load-kubernetes-images` loads them into the selected kind cluster. The Pod
+uses `IfNotPresent` so it can use the preloaded images. To refresh them, rerun
+both load targets before redeploying the showcase. If you use registry mirrors,
+set `AGENTGATEWAY_REGISTRY` and `DOCKERIO_REGISTRY` consistently for the pull,
+load, and deploy commands.
+
 The deploy target reuses the [Keycloak](../keycloak/) StatefulSet
 `keycloak/keycloakx` shared with [athenz-oauth2](../athenz-oauth2/). If it is
 absent, the target runs `make -C kubernetes/keycloak deploy-keycloak`. The

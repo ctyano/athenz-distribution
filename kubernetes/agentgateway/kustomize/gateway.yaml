@@ -15,7 +15,8 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: gateway
-        image: cr.agentgateway.dev/agentgateway:v1.8.1
+        image: cr.agentgateway.dev/agentgateway:latest
+        imagePullPolicy: IfNotPresent
         args: [-f, /showcase/agentgateway.yaml]
         env:
         - name: SESSION_KEY
@@ -51,8 +52,8 @@ spec:
         volumeMounts:
         - {name: config, mountPath: /showcase, readOnly: true}
       - name: playwright
-        # Playwright MCP 0.0.76 uses the target argument for browser_click.
-        image: docker.io/mcp/playwright@sha256:8771dc4666e7c11440bfc6a0c6b00480e9a15b8891b45f29a52d7d995f8d1492
+        image: docker.io/mcp/playwright:latest
+        imagePullPolicy: IfNotPresent
         args:
         - --host=127.0.0.1
         - --port=8931

@@ -75,7 +75,7 @@ QUAYIO_REGISTRY=quay.io
 endif
 
 ifeq ($(AGENTGATEWAY_REGISTRY),)
-AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+AGENTGATEWAY_REGISTRY=$(GHCR_REGISTRY)/agentgateway
 endif
 
 ifeq ($(DOCKER_REGISTRY_OWNER),)

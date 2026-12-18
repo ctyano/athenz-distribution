@@ -15,7 +15,7 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: gateway
-        image: cr.agentgateway.dev/agentgateway:latest
+        image: ghcr.io/agentgateway/agentgateway:latest
         imagePullPolicy: IfNotPresent
         args: [-f, /showcase/agentgateway.yaml]
         env:

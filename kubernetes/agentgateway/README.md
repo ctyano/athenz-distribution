@@ -43,13 +43,17 @@ make load-docker-images load-kubernetes-images deploy-kubernetes-athenz \
 make deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
 ```
 
-`load-docker-images` pulls `cr.agentgateway.dev/agentgateway:latest`,
+`load-docker-images` pulls `ghcr.io/agentgateway/agentgateway:latest`,
 `docker.io/mcp/playwright:latest`, `quay.io/keycloak/keycloak:latest`, and the
 shared OPA image. `load-kubernetes-images` loads them into the selected kind
-cluster. The Pods use `IfNotPresent` to reuse the preloaded images. To refresh them, rerun
-both load targets before redeploying the showcase. If you use registry mirrors,
-set `AGENTGATEWAY_REGISTRY`, `DOCKERIO_REGISTRY`, and `QUAYIO_REGISTRY`
-consistently for the pull, load, and deploy commands.
+cluster. The Pods use `IfNotPresent` to reuse the preloaded images. To refresh
+them, rerun both load targets before redeploying the showcase.
+
+The agentgateway image prefix defaults to `$(GHCR_REGISTRY)/agentgateway`.
+To override only this image, set `AGENTGATEWAY_REGISTRY` to the registry and
+namespace, for example `mirror.example/agentgateway`. Use the same registry
+settings for the pull, load, and deploy commands, including `DOCKERIO_REGISTRY`
+and `QUAYIO_REGISTRY` if you mirror Docker Hub and Quay.
 
 The deploy target reuses the [Keycloak](../keycloak/) StatefulSet
 `keycloak/keycloakx` shared with [athenz-oauth2](../athenz-oauth2/). If it is

@@ -4,8 +4,11 @@ SHELL := /bin/bash
 ifeq ($(DOCKERIO_REGISTRY),)
 DOCKERIO_REGISTRY=docker.io
 endif
+ifeq ($(GHCR_REGISTRY),)
+GHCR_REGISTRY=ghcr.io
+endif
 ifeq ($(AGENTGATEWAY_REGISTRY),)
-AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+AGENTGATEWAY_REGISTRY=$(GHCR_REGISTRY)/agentgateway
 endif
 
 CLI_EXEC := kubectl -n athenz exec deployment/athenz-cli -c athenz-cli
@@ -76,7 +79,7 @@ deploy: setup-keycloak
 	cp kustomize/* "$$config/"; \
 	cd "$$config"; \
 	kustomize edit set image \
-	  cr.agentgateway.dev/agentgateway=$(AGENTGATEWAY_REGISTRY)/agentgateway \
+	  ghcr.io/agentgateway/agentgateway=$(AGENTGATEWAY_REGISTRY)/agentgateway \
 	  docker.io/mcp/playwright=$(DOCKERIO_REGISTRY)/mcp/playwright \
 	  docker.io/openpolicyagent/opa=$(DOCKERIO_REGISTRY)/openpolicyagent/opa; \
 	kubectl -n athenz apply -k .

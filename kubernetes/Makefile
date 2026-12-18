@@ -14,7 +14,7 @@ ifeq ($(QUAYIO_REGISTRY),)
 QUAYIO_REGISTRY=quay.io
 endif
 ifeq ($(AGENTGATEWAY_REGISTRY),)
-AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+AGENTGATEWAY_REGISTRY=$(GHCR_REGISTRY)/agentgateway
 endif
 ifeq ($(DOCKER_REGISTRY),)
 DOCKER_REGISTRY=$(GHCR_REGISTRY)/ctyano/
@@ -280,7 +280,7 @@ kind-load-images-thirdparty: kind-load-images-check
 		$(DOCKERIO_REGISTRY)/openpolicyagent/opa:0.66.0-static \
 		$(DOCKERIO_REGISTRY)/portainer/kubectl-shell:latest \
 		$(DOCKERIO_REGISTRY)/dexidp/dex:latest \
-		$(QUAYIO_REGISTRY)/keycloak/keycloak:26.5.5 \
+		$(QUAYIO_REGISTRY)/keycloak/keycloak:latest \
 		$(DOCKERIO_REGISTRY)/library/postgres:alpine \
 		$(DOCKERIO_REGISTRY)/rustfs/rustfs:latest \
 		$(DOCKERIO_REGISTRY)/amazon/aws-cli:latest \

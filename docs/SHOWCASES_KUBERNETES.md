@@ -102,7 +102,9 @@ The [agentgateway showcase](../kubernetes/agentgateway/README.md) uses ZTS
 to issue and redeem ID-JAGs. It shares the [Keycloak](../kubernetes/keycloak/)
 Pod with `athenz-oauth2` and can deploy Keycloak independently with the default
 local CA. Athenz roles determine who can inspect a page and who can click a
-checkbox through Playwright MCP.
+checkbox through Playwright MCP. Once deployed, you can
+[run the demo with OpenCode](../kubernetes/agentgateway/README.md#run-the-demo-with-opencode)
+as either user.
 
 ## How to try load testing
 

@@ -75,7 +75,7 @@ QUAYIO_REGISTRY=quay.io
 endif
 
 ifeq ($(AGENTGATEWAY_REGISTRY),)
-AGENTGATEWAY_REGISTRY=cr.agentgateway.dev
+AGENTGATEWAY_REGISTRY=$(GHCR_REGISTRY)/agentgateway
 endif
 
 ifeq ($(DOCKER_REGISTRY_OWNER),)
@@ -555,7 +555,7 @@ load-docker-images-external:
 	else \
 		docker pull $(DOCKERIO_REGISTRY)/athenz/authorization-proxy:latest; \
 	fi
-	docker pull $(QUAYIO_REGISTRY)/keycloak/keycloak:26.5.5
+	docker pull $(QUAYIO_REGISTRY)/keycloak/keycloak:latest
 	docker pull $(DOCKERIO_REGISTRY)/library/postgres:alpine
 	docker pull $(DOCKERIO_REGISTRY)/rustfs/rustfs:latest
 	docker pull $(DOCKERIO_REGISTRY)/amazon/aws-cli:latest
@@ -719,12 +719,15 @@ deploy-kubernetes-athenz-grpc-authorizer:
 test-kubernetes-athenz-grpc-authorizer:
 	@$(MAKE) -C kubernetes test-athenz-grpc-authorizer
 
-.PHONY: deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
+.PHONY: deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway demo-kubernetes-athenz-agentgateway-opencode
 deploy-kubernetes-athenz-agentgateway:
 	@$(MAKE) -C kubernetes/agentgateway deploy
 
 test-kubernetes-athenz-agentgateway:
 	@$(MAKE) -C kubernetes/agentgateway test
+
+demo-kubernetes-athenz-agentgateway-opencode:
+	@$(MAKE) -C kubernetes/agentgateway opencode
 
 deploy-kubernetes-athenz-loadtest:
 	@DOCKER_REGISTRY=$(DOCKER_REGISTRY) $(MAKE) -C kubernetes deploy-athenz-loadtest

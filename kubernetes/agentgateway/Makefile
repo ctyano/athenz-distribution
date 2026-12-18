@@ -16,8 +16,10 @@ ADMIN_CERT := /var/run/athenz/athenz_admin.cert.pem
 ADMIN_KEY := /var/run/athenz/athenz_admin.private.pem
 CA_CERT := /etc/ssl/certs/ca-certificates.crt
 ZMS_ARGS := -z $(ZMS_URL) -cert $(ADMIN_CERT) -key $(ADMIN_KEY) -c $(CA_CERT) -d mcpdemo
+DEMO_PASSWORD := kubectl -n athenz get secret agentgateway-mcp-user -o go-template='{{.data.password | base64decode}}{{"\n"}}'
+export MCP_USER ?= writer
 
-.PHONY: setup-keycloak deploy register test
+.PHONY: setup-keycloak deploy register test opencode mcp-stdio check-mcp-user
 
 setup-keycloak:
 	kubectl -n athenz rollout status deployment/athenz-cli --timeout=120s
@@ -106,10 +108,11 @@ register:
 	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) set-external-member-validator com.yahoo.athenz.auth.impl.EmailClaimExternalMemberValidator
 	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) set-domain-template identity_provisioning instanceprovider=sys.auth.zts service=agent
 	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) set-service-client-id agent mcpdemo-agent
+	# The test and the OpenCode demo share these roles and policies.
 	# ZMS refreshes the external member validators once a minute.
 	@set -euo pipefail; \
 	for attempt in {1..25}; do \
-	  if result=$$($(CLI_EXEC) -- zms-cli $(ZMS_ARGS) add-regular-role mcp-read \
+	  if result=$$($(CLI_EXEC) -- zms-cli $(ZMS_ARGS) -overwrite add-regular-role mcp-read \
 	    mcpdemo:ext.reader@athenz.io mcpdemo:ext.writer@athenz.io 2>&1); then \
 	    break; \
 	  fi; \
@@ -119,13 +122,13 @@ register:
 	  fi; \
 	  sleep 3; \
 	done
-	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) add-regular-role mcp-write mcpdemo:ext.writer@athenz.io
-	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) add-regular-role jag-exchangers mcpdemo.agent
-	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) add-policy issue-read-jag grant zts.jag_exchange to jag-exchangers on role.mcp-read
-	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) add-policy issue-write-jag grant zts.jag_exchange to jag-exchangers on role.mcp-write
+	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) -overwrite add-regular-role mcp-write mcpdemo:ext.writer@athenz.io
+	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) -overwrite add-regular-role jag-exchangers mcpdemo.agent
+	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) -overwrite add-policy issue-read-jag grant zts.jag_exchange to jag-exchangers on role.mcp-read
+	$(CLI_EXEC) -- zms-cli $(ZMS_ARGS) -overwrite add-policy issue-write-jag grant zts.jag_exchange to jag-exchangers on role.mcp-write
 
-# Keep the temporary keys and tokens in the CLI Pod's shared memory for the entire test.
-define AGENTGATEWAY_TEST
+# Keep credentials in the CLI Pod and reserve stdout for MCP when using stdio.
+define AGENTGATEWAY_CLIENT
 set -euo pipefail
 IFS= read -r demo_password
 test -n "$$demo_password"
@@ -141,8 +144,9 @@ agent_key=$$scratch/agent.key.pem
 key_id=$$(openssl rand -hex 8)
 openssl genrsa -out "$$agent_key" 2048
 openssl pkey -in "$$agent_key" -pubout -out "$$scratch/agent.pub.pem"
-zms-cli $(ZMS_ARGS) add-public-key agent "$$key_id" "$$scratch/agent.pub.pem"
+zms-cli $(ZMS_ARGS) add-public-key agent "$$key_id" "$$scratch/agent.pub.pem" >/dev/null
 trap '
+    if [ -s "$$scratch/session" ]; then mcp_close || :; fi
     zms-cli $(ZMS_ARGS) delete-public-key agent "$$key_id" >/dev/null 2>&1 || :
     rm -f "$$scratch"/*
     rmdir "$$scratch"
@@ -163,15 +167,15 @@ do
     sleep 3
 done
 
-for user in reader writer; do
-    echo "Requesting the Keycloak ID token for $$user"
+for user in "$$@"; do
+    echo "Requesting the Keycloak ID token for $$user" >&2
     # curl --data-urlencode reads the entire file, including any trailing newline.
     printf '%s' "$$demo_password" | curl -fsS --max-time 15 -d grant_type=password -d client_id=mcpdemo-agent \
         -d "username=$$user" --data-urlencode 'password@-' \
         --data-urlencode 'scope=openid email' "$$keycloak/protocol/openid-connect/token" \
         | jq -ej '.id_token' > "$$scratch/id-token"
 
-    echo "Requesting the ID-JAG for $$user"
+    echo "Requesting the ID-JAG for $$user" >&2
     curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" "$$zts/oauth2/token" \
         -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
         -d requested_token_type=urn:ietf:params:oauth:token-type:id-jag \
@@ -180,7 +184,7 @@ for user in reader writer; do
         --data-urlencode 'scope=mcpdemo:role.mcp-read mcpdemo:role.mcp-write' \
         | jq -ej 'select(.issued_token_type == "urn:ietf:params:oauth:token-type:id-jag") | .access_token' > "$$scratch/id-jag"
 
-    echo "Redeeming the ID-JAG for $$user"
+    echo "Redeeming the ID-JAG for $$user" >&2
     curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" "$$zts/oauth2/token" \
         -d grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
         -d openid_issuer=true --data-urlencode "assertion@$$scratch/id-jag" \
@@ -194,13 +198,53 @@ for user in reader writer; do
          (.cnf["x5t#S256"] | length == 43)' "$$scratch/$$user.token" >/dev/null
     printf 'Authorization: Bearer %s\n' "$$(cat "$$scratch/$$user.token")" > "$$scratch/$$user.header"
 done
-echo 'PASS ZTS issued ID-JAGs and certificate-bound access tokens with the expected users and roles'
 
 cat > "$$scratch/mcp.headers" <<'HEADERS'
 Content-Type: application/json
 Accept: application/json, text/event-stream
-MCP-Protocol-Version: 2025-06-18
 HEADERS
+
+mcp_request() {
+    status=$$(curl -sS --max-time 30 --cert "$$agent_cert" --key "$$agent_key" \
+        -H "@$$scratch/mcp.headers" -H "@$$scratch/$$user.header" -H "@$$scratch/session" \
+        -d "$$1" -D "$$scratch/headers" -o "$$scratch/response" -w '%{http_code}' "$$mcp")
+
+    # Streamable HTTP returns JSON directly or in an SSE data event.
+    sed -n 's/^data: *//p' "$$scratch/response" > "$$scratch/result"
+    if [ ! -s "$$scratch/result" ]; then
+        cp "$$scratch/response" "$$scratch/result"
+    fi
+    if [ ! -s "$$scratch/session" ]; then
+        test "$$status" = 200
+        awk 'tolower($$1) == "mcp-session-id:" {sub(/\r$$/, ""); print}' "$$scratch/headers" > "$$scratch/session"
+        test -s "$$scratch/session"
+        jq -er '.result.protocolVersion | select(.) | "MCP-Protocol-Version: \(.)"' "$$scratch/result" >> "$$scratch/session"
+    fi
+}
+
+mcp_close() {
+    curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" -X DELETE \
+        -H "@$$scratch/mcp.headers" -H "@$$scratch/$$user.header" -H "@$$scratch/session" -o /dev/null "$$mcp"
+    : > "$$scratch/session"
+}
+
+# Forward OpenCode's newline-delimited JSON-RPC over one Streamable HTTP session.
+mcp_stdio() {
+    while IFS= read -r body; do
+        mcp_request "$$body"
+        case "$$status" in
+            202) continue ;;
+            200|400) jq -c '.' "$$scratch/result" ;;
+            *) echo "agentgateway returned HTTP $$status" >&2; exit 1 ;;
+        esac
+    done
+}
+: > "$$scratch/session"
+endef
+
+define AGENTGATEWAY_TEST
+$(AGENTGATEWAY_CLIENT)
+echo 'PASS ZTS issued ID-JAGs and certificate-bound access tokens with the expected users and roles'
 printf 'Authorization: Bearer %s\n' "$$(cat "$$scratch/id-jag")" > "$$scratch/id-jag.header"
 
 initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"athenz-demo","version":"1.0"}}}'
@@ -229,14 +273,9 @@ echo 'PASS the same token is rejected with a different trusted certificate'
 # Each user negotiates a separate MCP session and gets a fresh browser page.
 for user in writer reader; do
     echo "Initializing the Playwright MCP session for $$user"
-    curl -fsS --max-time 30 --cert "$$agent_cert" --key "$$agent_key" \
-        -H "@$$scratch/mcp.headers" -H "@$$scratch/$$user.header" -d "$$initialize" \
-        -D "$$scratch/headers" -o /dev/null "$$mcp"
-    awk 'tolower($$1) == "mcp-session-id:" {sub(/\r$$/, ""); print}' "$$scratch/headers" > "$$scratch/session"
-    test -s "$$scratch/session"
-    cat "$$scratch/mcp.headers" "$$scratch/$$user.header" "$$scratch/session" > "$$scratch/request.headers"
-    curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-        -H "@$$scratch/request.headers" -d "$$initialized" -o /dev/null "$$mcp"
+    mcp_request "$$initialize"
+    mcp_request "$$initialized"
+    test "$$status" = 202
 
     for step in list before click after; do
         case "$$step" in
@@ -245,16 +284,9 @@ for user in writer reader; do
             click) body=$$click ;;
             after) body=$$(printf '%s' "$$snapshot" | jq -c '.id = 5') ;;
         esac
-        status=$$(curl -sS --max-time 30 --cert "$$agent_cert" --key "$$agent_key" \
-            -H "@$$scratch/request.headers" -d "$$body" \
-            -o "$$scratch/response" -w '%{http_code}' "$$mcp")
+        mcp_request "$$body"
         echo "$$user $$step returned HTTP $$status"
 
-        # Streamable HTTP returns JSON directly or in an SSE data event.
-        sed -n '/^data: /s/^data: //p' "$$scratch/response" > "$$scratch/result"
-        if [ ! -s "$$scratch/result" ]; then
-            cp "$$scratch/response" "$$scratch/result"
-        fi
         if [ "$$user" = reader ] && [ "$$step" = click ]; then
             test "$$status" = 400
             jq -e '.error != null' "$$scratch/result" >/dev/null
@@ -277,15 +309,69 @@ for user in writer reader; do
                     ((.text | contains("[checked]")) == $$checked))' "$$scratch/result" >/dev/null ;;
         esac
     done
-    curl -fsS --max-time 15 --cert "$$agent_cert" --key "$$agent_key" \
-        -X DELETE -H "@$$scratch/request.headers" -o /dev/null "$$mcp"
+    mcp_close
     echo "PASS $$user tool discovery, click authorization and checkbox state"
 done
+
+# Exercise the OpenCode transport in CI without requiring a model or provider credentials.
+user=reader
+printf '%s\n' "$$initialize" "$$initialized" "$$list" "$$snapshot" | mcp_stdio | \
+    jq -es 'map(.id) == [1,2,3] and [.[1].result.tools[].name] == ["browser_snapshot"] and
+        any(.[2].result.content[]; .text | contains("Approve request"))' >/dev/null
+mcp_close
+echo 'PASS reader tool discovery and snapshot over MCP stdio'
 endef
 export AGENTGATEWAY_TEST
 
 test: register
 	@set -euo pipefail; \
-	kubectl -n athenz get secret agentgateway-mcp-user \
-	  -o go-template='{{.data.password | base64decode}}{{"\n"}}' | \
-	  $(CLI_EXEC) -i -- sh -c "$$AGENTGATEWAY_TEST"
+	$(DEMO_PASSWORD) | $(CLI_EXEC) -i -- sh -c "$$AGENTGATEWAY_TEST" sh reader writer
+
+define AGENTGATEWAY_STDIO
+$(AGENTGATEWAY_CLIENT)
+mcp_stdio
+endef
+export AGENTGATEWAY_STDIO
+
+check-mcp-user:
+	@case "$$MCP_USER" in reader|writer) ;; *) echo 'MCP_USER must be reader or writer' >&2; exit 1 ;; esac
+
+mcp-stdio: check-mcp-user
+	@set -euo pipefail; \
+	{ $(DEMO_PASSWORD) && cat; } | $(CLI_EXEC) -i -- sh -c "$$AGENTGATEWAY_STDIO" sh "$$MCP_USER"
+
+define OPENCODE_DEMO_CONFIG
+{
+  mcp: {agentgateway: {
+    type: "local", timeout: 120000,
+    command: ["make", "-s", "--no-print-directory", "-C", $$dir, "mcp-stdio"]
+  }},
+  permission: {"*": "deny", "agentgateway_*": "allow"},
+  share: "disabled"
+}
+endef
+export OPENCODE_DEMO_CONFIG
+
+opencode: check-mcp-user
+	@command -v opencode >/dev/null || { echo 'Install the OpenCode CLI to run this demo' >&2; exit 1; }
+	@echo "Preparing the agentgateway demo for $$MCP_USER"
+	@# Reuse the deployed permissions once register has created its last policy.
+	@set -eu; \
+	status=$$($(CLI_EXEC) -- curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
+	  --cert $(ADMIN_CERT) --key $(ADMIN_KEY) $(ZMS_URL)/domain/mcpdemo/policy/issue-write-jag); \
+	case "$$status" in \
+	  200) ;; \
+	  404) make -s register >/dev/null ;; \
+	  *) echo "ZMS policy lookup failed with HTTP $$status" >&2; exit 1 ;; \
+	esac
+	@set -euo pipefail; \
+	case "$$MCP_USER" in \
+	  reader) prompt='Call agentgateway_browser_snapshot once and report the state of Approve request.' ;; \
+	  writer) prompt='Call agentgateway_browser_snapshot, then agentgateway_browser_click with target #approve once, then agentgateway_browser_snapshot again. Report the before and after states of Approve request.' ;; \
+	esac; \
+	config=$$(jq -cn --arg dir "$$PWD" "$$OPENCODE_DEMO_CONFIG"); \
+	work=$$(mktemp -d); \
+	trap 'rmdir "$$work"' EXIT; \
+	OPENCODE_CONFIG_CONTENT="$$config" opencode run --dir "$$work" --format json \
+	  $${OPENCODE_MODEL:+--model "$$OPENCODE_MODEL"} "$$prompt" </dev/null | \
+	  jq -rs --arg user "$$MCP_USER" -f opencode.jq

@@ -44,12 +44,12 @@ make deploy-kubernetes-athenz-agentgateway test-kubernetes-athenz-agentgateway
 ```
 
 `load-docker-images` pulls `cr.agentgateway.dev/agentgateway:latest`,
-`docker.io/mcp/playwright:latest`, and the shared OPA image.
-`load-kubernetes-images` loads them into the selected kind cluster. The Pod
-uses `IfNotPresent` so it can use the preloaded images. To refresh them, rerun
+`docker.io/mcp/playwright:latest`, `quay.io/keycloak/keycloak:latest`, and the
+shared OPA image. `load-kubernetes-images` loads them into the selected kind
+cluster. The Pods use `IfNotPresent` to reuse the preloaded images. To refresh them, rerun
 both load targets before redeploying the showcase. If you use registry mirrors,
-set `AGENTGATEWAY_REGISTRY` and `DOCKERIO_REGISTRY` consistently for the pull,
-load, and deploy commands.
+set `AGENTGATEWAY_REGISTRY`, `DOCKERIO_REGISTRY`, and `QUAYIO_REGISTRY`
+consistently for the pull, load, and deploy commands.
 
 The deploy target reuses the [Keycloak](../keycloak/) StatefulSet
 `keycloak/keycloakx` shared with [athenz-oauth2](../athenz-oauth2/). If it is
@@ -90,3 +90,41 @@ second snapshot. The reader starts with a fresh page, cannot discover or call
 that the gateway rejects requests without a token, requests with an ID-JAG,
 and requests with an access token presented alongside a different CA-trusted
 certificate. It prints the check results without printing tokens or credentials.
+
+## Run the demo with OpenCode
+
+With the showcase deployed, install the [OpenCode CLI](https://opencode.ai/docs/cli/)
+and configure a model that supports tool calls. From the repository root, run
+
+```sh
+make demo-kubernetes-athenz-agentgateway-opencode
+```
+
+The command sets up ZMS permissions on first use, so you can skip
+`test-kubernetes-athenz-agentgateway`. OpenCode runs as `writer` by default.
+Look for `agentgateway_browser_snapshot`, `agentgateway_browser_click` and a
+second snapshot showing `[checked]` next to **Approve request**. The command
+checks the tool results and fails if the model only describes the actions.
+
+To see the read-only view in a fresh session, run
+
+```sh
+make demo-kubernetes-athenz-agentgateway-opencode MCP_USER=reader
+```
+
+The reader sees only `agentgateway_browser_snapshot` and an unchecked box.
+Both commands use your default model. Append `OPENCODE_MODEL=provider/model`
+to select another configured model.
+
+The target runs `opencode run` in a temporary directory with a per-run MCP
+configuration. OpenCode sends JSON-RPC over standard input and output through
+`kubectl exec`. The Athenz CLI Pod performs the same ID-JAG exchange as the
+smoke test and calls `https://agentgateway-showcase.athenz:8443/mcp` over mTLS.
+The model receives the demo page content. The agent key and access token stay
+in the Pod. No port forwarding or changes to your OpenCode configuration are
+required.
+
+The demo reuses the existing permissions when the `issue-write-jag` policy
+is present. If that policy is missing, or when you run the smoke test, the
+registration step reapplies the three demo roles and two ID-JAG policies in
+`mcpdemo`.

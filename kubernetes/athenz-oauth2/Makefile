@@ -84,8 +84,9 @@ kustomize-edit-athenz-oauth2-image:
 deploy-athenz-oauth2: kustomize-edit-athenz-oauth2-image check-setup-athenz-oauth2
 	kubectl apply -k kustomize
 
+# The showcase ZMS refreshes its external member validators once a minute.
 register-athenz-oauth2:
-	kubectl -n athenz exec deployment/athenz-cli -it -- \
+	kubectl -n athenz exec deployment/athenz-cli -- \
 		zms-cli \
 			-z https://athenz-zms-server.athenz:4443/zms/v1 \
 			-key /var/run/athenz/athenz_admin.private.pem \
@@ -94,17 +95,35 @@ register-athenz-oauth2:
 			-d keycloak \
 			set-external-member-validator \
 			com.yahoo.athenz.auth.impl.EmailClaimExternalMemberValidator
-	sleep 1
-	kubectl -n athenz exec deployment/athenz-cli -it -- \
-		zms-cli \
-			-z https://athenz-zms-server.athenz:4443/zms/v1 \
-			-key /var/run/athenz/athenz_admin.private.pem \
-			-cert /var/run/athenz/athenz_admin.cert.pem \
-			-c /etc/ssl/certs/ca-certificates.crt \
-			-d keycloak \
-			add-member \
-			admin \
-			"keycloak:ext.athenz_admin@athenz.io" "keycloak:ext.athenz_user@athenz.io"
+	@retries=15; \
+	while :; do \
+		if output=$$(kubectl -n athenz exec deployment/athenz-cli -- \
+			zms-cli \
+				-z https://athenz-zms-server.athenz:4443/zms/v1 \
+				-key /var/run/athenz/athenz_admin.private.pem \
+				-cert /var/run/athenz/athenz_admin.cert.pem \
+				-c /etc/ssl/certs/ca-certificates.crt \
+				-d keycloak \
+				add-member \
+				admin \
+				"keycloak:ext.athenz_admin@athenz.io" "keycloak:ext.athenz_user@athenz.io" 2>&1); then \
+			printf '%s\n' "$$output"; \
+			break; \
+		else \
+			status=$$?; \
+		fi; \
+		case "$$output" in \
+			*'External member validator for domain keycloak is not available'*) \
+				if [ "$$retries" -gt 0 ]; then \
+					retries=$$((retries - 1)); \
+					printf '%s\n' 'Waiting for ZMS to load the Keycloak external member validator'; \
+					sleep 5; \
+					continue; \
+				fi ;; \
+		esac; \
+		printf '%s\n' "$$output" >&2; \
+		exit "$$status"; \
+	done
 
 test-athenz-oauth2:
 	WAITING_TIMEOUT=60s; \

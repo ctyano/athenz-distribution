@@ -32,8 +32,11 @@ COPY ./docker/db/schema/zms_user.sql /config/initdb.d/zms_user.sql
 COPY ./docker/db/schema/zts_user.sql /config/initdb.d/zts_user.sql
 RUN set -eux; \
     schema_ref="${TRACKING_GIT_REF:-v${VERSION}}"; \
-    curl -fSL "https://raw.githubusercontent.com/${TRACKING_GIT_REPO}/${schema_ref}/servers/zms/schema/zms_server.sql" -o /config/initdb.d/zms_server.sql; \
-    curl -fSL "https://raw.githubusercontent.com/${TRACKING_GIT_REPO}/${schema_ref}/servers/zts/schema/zts_server.sql" -o /config/initdb.d/zts_server.sql
+    for service in zms zts; do \
+        curl -fSL --retry 3 --connect-timeout 10 --max-time 30 --retry-max-time 90 \
+            "https://raw.githubusercontent.com/${TRACKING_GIT_REPO}/${schema_ref}/servers/${service}/schema/${service}_server.sql" \
+            -o "/config/initdb.d/${service}_server.sql"; \
+    done
 
 VOLUME /config/databases
 

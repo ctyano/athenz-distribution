@@ -28,14 +28,6 @@ on:
         required: false
         default: ''
         type: string
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    branches:
-      - main
-    paths-ignore:
-      - '.gemini/**'
-      - '*.md'
-      - 'docs/**'
 
 env:
   # Use docker.io for Docker Hub if empty

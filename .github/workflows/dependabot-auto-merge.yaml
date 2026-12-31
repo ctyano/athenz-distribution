@@ -1,0 +1,111 @@
+name: Enable auto-merge for Dependabot patches
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    if: >-
+      (github.repository == 'ctyano/athenz-distribution' ||
+       github.repository == 'athenz-community/athenz-distribution') &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      patch: ${{ steps.classify.outputs.patch }}
+    steps:
+      - name: Verify the PR head and changed paths
+        if: ${{ !github.event.pull_request.draft }}
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          pull="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          commits=$(gh api "$pull/commits?per_page=2")
+          # The metadata action reads the first commit. It must be the entire PR head.
+          if ! jq -e --arg head "$HEAD_SHA" '
+            length == 1 and (.[0] | .sha == $head and
+              .author.login == "dependabot[bot]" and .commit.verification.verified == true)
+          ' <<< "$commits" >/dev/null; then
+            exit 0
+          fi
+          files=$(gh api --paginate --slurp "$pull/files?per_page=100")
+          if jq -e '
+            add | length > 0 and all(.[]; all(.filename, (.previous_filename // "");
+              test("^\\.github/(workflows|actions)/|(^|/)action\\.ya?ml$") | not))
+          ' <<< "$files" >/dev/null; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Read verified Dependabot metadata
+        if: steps.verify.outputs.verified == 'true'
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Require every dependency update to be a patch
+        if: steps.verify.outputs.verified == 'true'
+        id: classify
+        env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          if jq -e '
+            def version:
+              capture("^(?<prefix>v?)(?<series>[0-9]+\\.[0-9]+)\\.(?<patch>[0-9]+)(?<suffix>[-+][0-9A-Za-z.+-]+)?$");
+
+            type == "array" and length > 0 and all(.[];
+              ([.prevVersion | strings | version] | .[0]) as $old |
+              ([.newVersion | strings | version] | .[0]) as $new |
+              .updateType == "version-update:semver-patch" and
+              (.packageEcosystem | type == "string" and length > 0 and
+                (test("^github[-_]actions$") | not)) and
+              $old != null and $new != null and $old.prefix == $new.prefix and
+              $old.series == $new.series and $old.suffix == $new.suffix and
+              ($new.patch | tonumber) > ($old.patch | tonumber))
+          ' <<< "$DEPENDENCIES" >/dev/null; then
+            echo "patch=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  auto_merge:
+    needs: classify
+    if: ${{ !cancelled() && needs.classify.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Reconcile auto-merge for the current PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PATCH: ${{ needs.classify.outputs.patch }}
+        run: |
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json state,headRefOid,baseRefName,isDraft,autoMergeRequest)
+          if ! jq -e --arg head "$HEAD_SHA" \
+            '.state == "OPEN" and .headRefOid == $head and .baseRefName == "main"' \
+            <<< "$pr" >/dev/null; then
+            exit 0
+          fi
+
+          if [[ "$PATCH" == true ]] && jq -e '.isDraft == false' <<< "$pr" >/dev/null; then
+            allow_auto_merge=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.allow_auto_merge')
+            if [[ "$allow_auto_merge" == true ]] && jq -e '.autoMergeRequest == null' <<< "$pr" >/dev/null; then
+              gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
+            fi
+          elif jq -e '.autoMergeRequest.enabledBy.login == "github-actions[bot]"' <<< "$pr" >/dev/null; then
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --disable-auto
+          fi

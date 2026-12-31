@@ -49,78 +49,54 @@ jobs:
           done < "$RUNNER_TEMP/pr-paths"
           printf '%s\n' "code=$code" "identityprovider=$identityprovider" "vault=$vault" >> "$GITHUB_OUTPUT"
 
-  remote:
-    uses: ./.github/workflows/check-remote.yaml
-    permissions:
-      actions: write
-      contents: write
-
   compose:
     needs: paths
     if: needs.paths.outputs.code == 'true'
     uses: ./.github/workflows/test-docker-compose.yaml
-    secrets: inherit
 
   images:
     needs: paths
     if: needs.paths.outputs.code == 'true'
-    uses: ./.github/workflows/docker-build-publish.yaml
+    uses: ./.github/workflows/docker-build.yaml
     with:
       publish_images: false
     permissions:
       contents: read
-      packages: write
-    secrets: inherit
-
-  packages:
-    needs: paths
-    if: needs.paths.outputs.code == 'true'
-    uses: ./.github/workflows/github-releases.yaml
-    permissions:
-      contents: write
-      packages: read
-    secrets: inherit
 
   kubernetes:
     needs: paths
     if: needs.paths.outputs.code == 'true'
     uses: ./.github/workflows/test-kubernetes.yaml
-    secrets: inherit
 
   crypki:
     needs: paths
     if: needs.paths.outputs.code == 'true'
     uses: ./.github/workflows/test-kubernetes-crypki-softhsm.yaml
-    secrets: inherit
 
   syncer:
     needs: paths
     if: needs.paths.outputs.code == 'true'
     uses: ./.github/workflows/test-kubernetes-syncer.yaml
-    secrets: inherit
 
   userauth:
     needs: paths
     if: needs.paths.outputs.code == 'true'
     uses: ./.github/workflows/test-kubernetes-userauth.yaml
-    secrets: inherit
 
   identityprovider:
     needs: paths
     if: needs.paths.outputs.identityprovider == 'true'
     uses: ./.github/workflows/test-identityprovider.yaml
-    secrets: inherit
 
   vault:
     needs: paths
     if: needs.paths.outputs.vault == 'true'
     uses: ./.github/workflows/test-kubernetes-vault.yaml
-    secrets: inherit
 
   build:
     # main branch protection requires this GitHub Actions check by name.
     name: build
-    needs: [paths, remote, compose, images, packages, kubernetes, crypki, syncer, userauth, identityprovider, vault]
+    needs: [paths, compose, images, kubernetes, crypki, syncer, userauth, identityprovider, vault]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -137,9 +113,9 @@ jobs:
               end;
 
             .paths.outputs as $paths
-            | .paths.result == "success" and .remote.result == "success"
+            | .paths.result == "success"
               and all(
-                .compose, .images, .packages, .kubernetes, .crypki, .syncer, .userauth;
+                .compose, .images, .kubernetes, .crypki, .syncer, .userauth;
                 .result == expected($paths.code)
               )
               and .identityprovider.result == expected($paths.identityprovider)
